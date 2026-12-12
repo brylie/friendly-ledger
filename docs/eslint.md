@@ -173,6 +173,10 @@ The code agent reported these differences from the proposal:
 - **One rule renamed:** `unicorn/no-array-for-each` is now `unicorn/no-for-each`.
 - **Domain purity also bans `$app/*`,** and repeats the SQL plugin ban, because that block replaces the general one for those files.
 
+## File length
+
+`max-lines` warns when a `.ts`, `.js` or `.svelte` file has more than 400 lines, not counting blank lines and comments (decision D83). Long files are hard to read and change, and a long page usually means its state belongs in a screen module (`src/lib/screens/`) or its markup in a component. It is a warning, so the files already over the limit still pass `npm run lint`. It becomes an error once no file exceeds it.
+
 ## Known friction
 
 - `sonarjs/no-use-of-empty-return-value` reports `{@render name()}` when `name` is a snippet declared in the same component. A snippet is not an ordinary function, so the report is wrong. The rule is still on: components avoid local snippets for now (a child component or plain markup does the same job). Switching the rule off for `*.svelte` files is a decision for the human.
