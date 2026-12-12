@@ -18,7 +18,6 @@ import type { LetterDocument } from '#lib/domain/letter.ts';
 import { recipientsCsv } from '#lib/domain/recipients.ts';
 import { writeXlsx } from '#lib/domain/xlsx.ts';
 import { yearSheetData, yearTitle } from '#lib/domain/year-export.ts';
-import { NOT_SHOWN } from '#lib/screens/not-shown.ts';
 
 export interface LetterMessage {
 	text: string;
@@ -139,13 +138,8 @@ export class LettersScreen {
 		return this.act(async () => {
 			try {
 				const n = await markLettersSent(this.sql, year, this.today());
-				const text = `${count(n, 'letter is', 'letters are')} marked as sent.`;
-				try {
-					await this.load(year);
-				} catch {
-					return { kind: 'error', text: `${text} ${NOT_SHOWN}` };
-				}
-				return { kind: 'ok', text };
+				await this.load(year);
+				return { kind: 'ok', text: `${count(n, 'letter is', 'letters are')} marked as sent.` };
 			} catch {
 				return {
 					kind: 'error',

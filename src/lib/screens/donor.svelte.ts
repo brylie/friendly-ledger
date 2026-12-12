@@ -46,24 +46,22 @@ export class DonorScreen {
 		if (this.view === null || this.fields === null) return;
 		this.saving = true;
 		this.result = null;
+		let saved = false;
 		try {
-			const saved = await saveDonor(this.sql, this.view.id, this.fields);
-			this.nameMissing = !saved.ok;
-			if (!saved.ok) {
+			const result = await saveDonor(this.sql, this.view.id, this.fields);
+			this.nameMissing = !result.ok;
+			if (!result.ok) {
 				this.result = { ok: false, text: 'Type a name. Nothing was saved.' };
 				return;
 			}
-		} catch {
-			this.result = { ok: false, text: 'The changes could not be saved. Nothing was changed.' };
-			this.saving = false;
-			return;
-		}
-		try {
+			saved = true;
 			this.view = await loadDonor(this.sql, this.view.id, this.view.lettersYear);
 			this.fields = this.view === null ? null : { ...this.view.fields };
 			this.result = { ok: true, text: 'Saved.' };
 		} catch {
-			this.result = { ok: false, text: `Saved. ${NOT_SHOWN}` };
+			this.result = saved
+				? { ok: false, text: `Saved. ${NOT_SHOWN}` }
+				: { ok: false, text: 'The changes could not be saved. Nothing was changed.' };
 		} finally {
 			this.saving = false;
 		}

@@ -87,6 +87,7 @@ describe('DonorScreen', () => {
 		await screen.save();
 		expect(screen.result).toEqual({ ok: false, text: 'Type a name. Nothing was saved.' });
 		expect(screen.nameMissing).toBe(true);
+		expect(screen.saving).toBe(false);
 		expect(sql.all('SELECT display_name FROM donors')).toEqual([{ display_name: 'Alex Sample' }]);
 	});
 
