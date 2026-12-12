@@ -1,5 +1,5 @@
 import { countTodo } from './db/categorize.ts';
-import { appSql } from './db/sql.ts';
+import { appSql, type Sql } from './db/sql.ts';
 
 const current = $state({ count: 0 });
 
@@ -11,9 +11,9 @@ export const todo = {
 };
 
 /** Counts again. Call when the app starts and after anything that changes payments. */
-export async function refreshTodo(): Promise<void> {
+export async function refreshTodo(sql: Sql = appSql): Promise<void> {
 	try {
-		current.count = await countTodo(appSql);
+		current.count = await countTodo(sql);
 	} catch {
 		// The count is a hint. The Categorize screen reports a database it cannot read.
 	}
