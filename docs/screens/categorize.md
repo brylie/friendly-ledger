@@ -8,7 +8,7 @@ Route: `/categorize`. Sidebar label: "Categorize payments", with the number of p
 
 Design: artboard `CategorizeV2` ("Categorize v2: one question, answers in plain words"). The artboard `Review` is the old design. It is on the Archive page of the canvas.
 
-Where it stands: Spec page and app in step, payments out included (D78, 12 December 2026), with the actions kept in view (#55) and opening one payment from Home (#58), both 12 December. Artboard behind: the actions kept in view at the bottom of the window, payments out (12 December), "‹ Back" and "Forward ›" (11 December); the organization question is gone (D72). `Review` is archived.
+Where it stands: Spec page and app in step, payments out included (D78, 12 December 2026), with the actions kept in view (#55) and opening one payment from Home (#58), both 12 December. Artboard behind: the actions kept in view at the bottom of the window, payments out (12 December), "‹ Previous payment" and "Next payment ›" (11 and 12 December), the month buttons named "‹ Sep" and "Nov ›", and "Continue" on a payment already done (12 December); the organization question is gone (D72). `Review` is archived.
 
 ## Purpose
 
@@ -20,15 +20,15 @@ The screen lists PayPal payments and checks. A check with one account arrives co
 
 The one-at-a-time view asks one question and offers answers. It is one column, at most 760 pixels wide. From top to bottom:
 
-1. **Top line:** "‹ October 2026 · 12 to do ›", with a small "Filter" on the right.
+1. **Top line:** "‹ Sep October 2026 · 12 to do Nov ›", with a small "Filter" on the right.
 2. **Progress bar:** a thin bar under the top line.
 3. **"Saved." message,** only after a confirm.
-4. **"‹ Back" and "Forward ›",** two small buttons on one line, for the payments she has seen.
+4. **"‹ Previous payment" and "Next payment ›",** two small buttons on one line, for the payments she has seen.
 5. **The payment,** as one card:
    1. Header: when, who and how much.
    2. The question, or a statement when the app has a suggestion, with the reason as one sentence under it.
    3. The answers, as radio cards. Each one says what it does to the letter.
-   4. Actions: "Confirm", "Skip" and a small "More" menu.
+   4. Actions: "Confirm", "Skip" and a small "More" menu. On a payment already done, opened with "‹ Previous payment", "Skip" reads "Continue": it goes on to the next payment to do.
    5. "Details", collapsed.
 
 There is no "1 of 12" counter, and no row of menus for month, view and filter.
@@ -36,24 +36,24 @@ There is no "1 of 12" counter, and no row of menus for month, view and filter.
 ### Top line
 
 - The heading is the month and the count: "October 2026 · 12 to do · 34 in all months". The first count is of the month's payments that are suggested or need a decision. The second is the number on the sidebar, and it is left out when the two are equal.
-- The arrows are buttons named "Previous month" and "Next month". They go to the nearest month that holds payments. An arrow with no such month is disabled.
+- The month buttons go to the nearest month that holds payments, and say which: "‹ Sep" and "Nov ›", with the year added when it is not the year shown ("Jan 2027 ›"). For a screen reader they are "Previous month, September 2026" and "Next month, November 2026". With no such month, the button shows only its arrow and is disabled. (Changed 12 December 2026: two pairs of plain arrows, for months and for payments, read as the same thing.)
 - The default month is the earliest open month that has payments to do.
 - The progress bar shows the share of the month's payments that are done (confirmed or not income), in the accent color on a gray track. It is decoration: the count in the heading says the same in words.
 
 Order of the queue: payments that need a decision first, then suggested ones grouped by reason, each group by date.
 
-### Back and forward
+### Previous and next payment
 
 Added after the editor's check-in on 11 December 2026: she wants to go back to a payment she categorized or skipped, to compare it with another or to correct it.
 
-- "‹ Back" shows the payment she saw before this one, whatever she did with it: confirmed, skipped or marked as not income. "Forward ›" goes the other way again. They work like the buttons of a web browser: going on to a payment she has not seen from an earlier one clears what was ahead.
-- A payment opened with "Back" or "Forward" is shown even when "Show" in the filter does not list it, so a confirmed payment opens with "You categorized this $90.00" and can be changed. After she confirms it, the screen goes on to the next payment to do.
+- "‹ Previous payment" shows the payment she saw before this one, whatever she did with it: confirmed, skipped or marked as not income. "Next payment ›" goes the other way again. They work like the buttons of a web browser: going on to a payment she has not seen from an earlier one clears what was ahead.
+- A payment opened with these buttons is shown even when "Show" in the filter does not list it, so a confirmed payment opens with "You categorized this $90.00" and can be changed. After she confirms it, the screen goes on to the next payment to do.
 - The payments seen are remembered while the screen is open, for one month and one filter. Changing the month or the filter starts again.
 - A button with nowhere to go is disabled. In the Table view the line is not shown: the table already lists every payment.
 
 ### Opening one payment
 
-Home opens the screen at one payment for a possible duplicate donor (`home.md`). The address names the payment: `/categorize?payment=12`. The screen opens at that payment's month and shows the payment, even when "Show" in the filter does not list it, as "‹ Back" does. Its header shows the possible match with "Same person" and "New donor". After she confirms it, the screen goes on to the next payment to do.
+Home opens the screen at one payment for a possible duplicate donor (`home.md`). The address names the payment: `/categorize?payment=12`. The screen opens at that payment's month and shows the payment, even when "Show" in the filter does not list it, as "‹ Previous payment" does. Its header shows the possible match with "Same person" and "New donor". After she confirms it, the screen goes on to the next payment to do.
 
 ### Filter
 
