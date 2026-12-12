@@ -67,7 +67,7 @@ local fast = new Mapping<String, Step> {
   //    Vale rules in .vale/. Docs, Svelte components and the strings in screen
   //    classes (UI text) only.
   ["vale"] {
-    glob = List("docs/**/*.md", "README.md", "AGENTS.md", "src/**/*.svelte", "src/lib/screens/*.svelte.ts")
+    glob = List("docs/**/*.md", "README.md", "AGENTS.md", "CONTRIBUTING.md", "src/**/*.svelte", "src/lib/screens/*.svelte.ts")
     check = "vale {{files}}"
   }
 }

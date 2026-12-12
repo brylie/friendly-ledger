@@ -11,7 +11,7 @@ Do all of these before the editor installs the app for the first time.
 - [x] Backup before migration: the app copies the database file before it applies migrations (`SPEC.md` section 9, decisions D10 and D64). Done 11 December 2026 (#17): the copies go to `backups/` next to the database.
 - [x] Move the repository to the Western Friend GitHub organization (done 9 December 2026). Update `repository` in `src-tauri/Cargo.toml` (done) and the updater URL (done 12 December 2026, D77).
 - [x] Decide which Macs to build for: Apple silicon only, macOS 27 or later (D59). The editor's Mac runs macOS 27.0.1.
-- [ ] Sign with the Apple Developer ID and notarize.
+- [x] Sign with the Apple Developer ID and notarize. Done 12 December 2026: `v0.2.0` is signed and notarized.
 - [x] Tag the release as `v` and a semantic version, such as `v1.0.0`, matching `version` in `tauri.conf.json`. From this tag on, migrations are frozen (decisions D19 and D56). Done 12 December 2026: `v0.1.0`. Test builds use a pre-release tag, such as `v0.1.0-rc.1`, which does not freeze them. A database made by a test build before the freeze is set aside by the app when it starts (D82). Tags never use build metadata (`+build.1`).
 - [x] Confirm the open questions in `SPEC.md` section 11 that change stored data: the PayPal Description values, the fee account, and the check date rule. Decided 12 December 2026 by the maintainer: `v0.1.0` freezes migrations with questions 4, 12 and 13 still open. An answer that changes stored data becomes a new migration.
 
