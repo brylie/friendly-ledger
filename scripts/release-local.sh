@@ -5,7 +5,8 @@
 #
 # Usage: scripts/release-local.sh v0.1.0-rc.1 notes.md
 #
-# notes.md holds the release notes, written in plain language before the build.
+# notes.md holds the release notes, written in plain language before the build,
+# as plain text with no Markdown formatting (docs/release.md, step 3).
 # The same text goes into the GitHub release and into latest.json, which the
 # editor sees in the app's update message (D77).
 #
