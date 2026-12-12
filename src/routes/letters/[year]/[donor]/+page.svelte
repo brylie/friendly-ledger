@@ -2,22 +2,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { loadLetter, type LetterView } from '#lib/db/letters.ts';
 	import LetterText from '#lib/components/LetterText.svelte';
 	import { appSql } from '#lib/db/sql.ts';
 	import { formatDate } from '#lib/domain/import-plan.ts';
 	import { formatCents } from '#lib/domain/money.ts';
-	import { saveLettersPdf, type SaveMessage } from '#lib/save-letters.ts';
-
-	let view = $state.raw<LetterView | null>(null);
-	let missing = $state(false);
-	let failed = $state(false);
-	let highlight = $state(true);
-	let busy = $state(false);
-	let message = $state<SaveMessage | null>(null);
-
-	const year = $derived(Number(page.params.year));
-	const donorId = $derived(Number(page.params.donor));
+	import { saveLettersPdf } from '#lib/save-letters.ts';
+	import { LetterScreen } from '#lib/screens/letter.svelte.ts';
 
 	function today(): string {
 		const now = new Date();
@@ -25,68 +15,51 @@
 		return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 	}
 
-	async function load(forYear: number, forDonor: number) {
-		failed = false;
-		missing = false;
-		view = null;
-		message = null;
-		try {
-			view = await loadLetter(appSql, forYear, forDonor, today());
-			missing = view === null;
-		} catch {
-			failed = true;
-		}
-	}
+	const screen = new LetterScreen(appSql, today);
+	let highlight = $state(true);
 
-	async function savePdf(shown: LetterView) {
-		if (!shown.letter) return;
-		busy = true;
-		message = null;
-		message = await saveLettersPdf(`${shown.name} ${shown.year} letter.pdf`, [
-			{ name: shown.name, letter: shown.letter }
-		]);
-		busy = false;
-	}
+	const year = $derived(Number(page.params.year));
+	const donorId = $derived(Number(page.params.donor));
 
 	// Loads again when "Previous letter" or "Next letter" changes the address.
 	$effect(() => {
-		void load(year, donorId);
+		void screen.load(year, donorId);
 	});
 </script>
 
 <p class="crumb"><a href={resolve('/letters')}>Back to letters</a></p>
 
-{#if failed}
+{#if screen.failed}
 	<h1>Letter</h1>
 	<p class="notice error" role="alert">The letter could not be loaded. Nothing was changed.</p>
-	<button type="button" class="button secondary" onclick={() => load(year, donorId)}>
+	<button type="button" class="button secondary" onclick={() => screen.load(year, donorId)}>
 		Try again
 	</button>
-{:else if missing}
+{:else if screen.missing}
 	<h1>Letter</h1>
 	<p class="notice">This donor is not in the app any more.</p>
-{:else if !view}
+{:else if !screen.view}
 	<h1>Letter</h1>
 	<p class="muted" role="status">Loading the letter…</p>
-{:else if !view.letter}
-	<h1>{view.name}</h1>
+{:else if !screen.view.letter}
+	<h1>{screen.view.name}</h1>
 	<p>
-		{view.name} gets no {view.year} letter. Their contribution total is
-		{formatCents(view.summary.totalCents)}.
+		{screen.view.name} gets no {screen.view.year} letter. Their contribution total is
+		{formatCents(screen.view.summary.totalCents)}.
 	</p>
 {:else}
-	{@const letter = view.letter}
+	{@const letter = screen.view.letter}
 	<div class="layout">
 		<aside class="panel" aria-labelledby="donor-heading">
-			<h1 id="donor-heading">{view.name}</h1>
-			{#if view.sentAt}
+			<h1 id="donor-heading">{screen.view.name}</h1>
+			{#if screen.view.sentAt}
 				<p class="notice ok">
-					Sent on {formatDate(view.sentAt)}. This letter keeps the copy it was sent with. Changes to
-					the donor or to Settings do not change it.
+					Sent on {formatDate(screen.view.sentAt)}. This letter keeps the copy it was sent with.
+					Changes to the donor or to Settings do not change it.
 				</p>
 			{/if}
 			{#if letter.incomplete}
-				{@const missing = view.summary.missingDescriptions}
+				{@const missing = screen.view.summary.missingDescriptions}
 				<div class="notice error">
 					<p>
 						This letter is not complete. {missing.length === 1
@@ -100,7 +73,7 @@
 						{/each}
 					</ul>
 				</div>
-			{:else if view.summary.version === 2}
+			{:else if screen.view.summary.version === 2}
 				<p>
 					Version 2: includes a subscription. The letter says what the donor received for each
 					payment that includes one.
@@ -109,7 +82,8 @@
 				<p>Version 1: contributions only.</p>
 			{/if}
 			<p>
-				Contribution total for {view.year}: <strong>{formatCents(view.summary.totalCents)}</strong>
+				Contribution total for {screen.view.year}:
+				<strong>{formatCents(screen.view.summary.totalCents)}</strong>
 			</p>
 
 			<table class="list counted">
@@ -122,7 +96,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each view.summary.payments as payment (payment.id)}
+					{#each screen.view.summary.payments as payment (payment.id)}
 						<tr>
 							<td>
 								{formatDate(payment.dateLocal)}
@@ -160,7 +134,7 @@
 				<p><strong>Price list:</strong> what the donor received, for version 2.</p>
 			</div>
 
-			{#if view.summary.version === 2}
+			{#if screen.view.summary.version === 2}
 				<p class="notice warn">
 					<strong>Check with the accountant:</strong> the wording for payments that include a subscription
 					is new.
@@ -171,45 +145,48 @@
 				<button
 					type="button"
 					class="button"
-					disabled={busy || view.blocked}
-					onclick={() => view && savePdf(view)}
+					disabled={screen.busy || screen.view.blocked}
+					onclick={() => screen.savePdf(saveLettersPdf)}
 				>
 					Save PDF
 				</button>
-				{#if view.blocked}
+				{#if screen.view.blocked}
 					<p class="muted">
 						You can save the PDF when the items marked To do on Year-end letters are done.
 					</p>
 				{/if}
-				{#if message}
-					<p class={['notice', message.kind]} role={message.kind === 'error' ? 'alert' : 'status'}>
-						{message.text}
+				{#if screen.message}
+					<p
+						class={['notice', screen.message.kind]}
+						role={screen.message.kind === 'error' ? 'alert' : 'status'}
+					>
+						{screen.message.text}
 					</p>
 				{/if}
 			</div>
 
 			<nav class="actions" aria-label="Other letters">
-				{#if view.previousDonorId === null}
+				{#if screen.view.previousDonorId === null}
 					<button type="button" class="button secondary" disabled>Previous letter</button>
 				{:else}
 					<a
 						class="button secondary"
 						href={resolve('/letters/[year]/[donor]', {
 							year: String(year),
-							donor: String(view.previousDonorId)
+							donor: String(screen.view.previousDonorId)
 						})}
 					>
 						Previous letter
 					</a>
 				{/if}
-				{#if view.nextDonorId === null}
+				{#if screen.view.nextDonorId === null}
 					<button type="button" class="button secondary" disabled>Next letter</button>
 				{:else}
 					<a
 						class="button secondary"
 						href={resolve('/letters/[year]/[donor]', {
 							year: String(year),
-							donor: String(view.nextDonorId)
+							donor: String(screen.view.nextDonorId)
 						})}
 					>
 						Next letter
@@ -218,7 +195,7 @@
 			</nav>
 		</aside>
 
-		<article class="paper" aria-label="Letter to {view.name}">
+		<article class="paper" aria-label="Letter to {screen.view.name}">
 			<header>
 				<p class="heading">{letter.heading}</p>
 			</header>
