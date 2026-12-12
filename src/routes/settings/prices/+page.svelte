@@ -1,38 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import {
-		loadPriceList,
-		DESCRIPTION_NEEDED,
-		Refused,
-		SavedNotApplied,
-		savePlanLetterDescription,
-		savePlanPrice,
-		savePlanShortName,
-		type PriceList,
-		type PriceRow
-	} from '#lib/db/reference.ts';
 	import { appSql } from '#lib/db/sql.ts';
-	import { formatCents } from '#lib/domain/money.ts';
 	import { formatDate } from '#lib/domain/import-plan.ts';
-	import {
-		letterBadge,
-		parseDay,
-		PAST_CHANGE_NOTE,
-		statesValue,
-		type PricePart
-	} from '#lib/domain/prices.ts';
-
-	let list = $state.raw<PriceList | null>(null);
-	let failed = $state(false);
-	/** What the last change did, shown under the row that was changed. */
-	let saved = $state<{ planId: number; ok: boolean; text: string } | null>(null);
-
-	/** The plan that was refused because the words for the letter are missing. */
-	let asked = $state<number | null>(null);
-
-	/** Shown under "Changes start on" when the field holds no real day. */
-	let dayRefused = $state(false);
+	import { badge, groups, parts, PricesScreen, shown } from '#lib/screens/prices.svelte.ts';
 
 	/** Today on this Mac, YYYY-MM-DD. "Changes start on" starts here (docs/decisions/D73.md). */
 	function today(): string {
@@ -41,130 +12,22 @@
 		return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 	}
 
-	const groups = [
-		{ kind: 'subscription', title: 'Subscriptions' },
-		{ kind: 'recurring_donation', title: 'Monthly donations' }
-	];
+	const screen = new PricesScreen(appSql, today);
 
-	const parts: { part: PricePart; label: string }[] = [
-		{ part: 'price', label: 'Price' },
-		{ part: 'value', label: 'Value' },
-		{ part: 'contribution', label: 'Contribution' }
-	];
-
-	onMount(async () => {
-		try {
-			list = await loadPriceList(appSql, today());
-		} catch {
-			failed = true;
-		}
+	onMount(() => {
+		void screen.load();
 	});
-
-	/** The amount a field shows. Empty for a plan with no price yet. */
-	function shown(row: PriceRow, part: PricePart): string {
-		if (row.priceCents === null) return '';
-		const value = row.valueCents ?? 0;
-		const cents = { price: row.priceCents, value, contribution: row.priceCents - value };
-		return formatCents(cents[part]);
-	}
-
-	/**
-	 * Runs one change of a row and says under that row what happened. A change that is refused
-	 * puts the field back to what it was.
-	 */
-	async function change(
-		row: PriceRow,
-		field: HTMLInputElement,
-		before: string,
-		action: (input: string) => Promise<string>
-	) {
-		if (!list || field.value.trim() === before) return;
-		const { planId } = row;
-		try {
-			const text = await action(field.value);
-			list = await loadPriceList(appSql, list.date);
-			saved = { planId, ok: true, text };
-		} catch (error) {
-			if (error instanceof SavedNotApplied) {
-				list = await loadPriceList(appSql, list.date);
-				saved = { planId, ok: false, text: error.message };
-				return;
-			}
-			field.value = before;
-			const why = error instanceof Refused ? error.message : 'The change could not be saved.';
-			// Show the field for the letter, so she can fill it in and try again.
-			if (why === DESCRIPTION_NEEDED) asked = planId;
-			saved = { planId, ok: false, text: `${why} Nothing was changed.` };
-		}
-	}
-
-	/** Shows the prices on another day. A change then starts on that day. */
-	async function chooseDay(field: HTMLInputElement) {
-		const day = parseDay(field.value);
-		dayRefused = day === null;
-		if (day === null || !list) return;
-		saved = null;
-		asked = null;
-		try {
-			list = await loadPriceList(appSql, day);
-		} catch {
-			failed = true;
-		}
-	}
-
-	function savePart(row: PriceRow, part: PricePart, field: HTMLInputElement) {
-		const day = list?.date ?? today();
-		void change(row, field, shown(row, part), async (input) => {
-			const text = await savePlanPrice(appSql, row.planId, day, { part, input });
-			// The amounts are saved, so the row itself now says whether it needs the words.
-			if (asked === row.planId) asked = null;
-			return day < today() ? `${text} ${PAST_CHANGE_NOTE}` : text;
-		});
-	}
-
-	function saveShortName(row: PriceRow, field: HTMLInputElement) {
-		void change(row, field, row.shortName, async (input) => {
-			await savePlanShortName(appSql, row.planId, input);
-			return `Saved. The plan is now shown as "${input.trim()}".`;
-		});
-	}
-
-	function saveDescription(row: PriceRow, field: HTMLInputElement) {
-		const day = list?.date ?? today();
-		void change(row, field, row.letterDescription ?? '', async (input) => {
-			await savePlanLetterDescription(appSql, row.planId, day, input);
-			const words = input.trim();
-			// The words are quoted, so she can check the sentence where she typed it.
-			return words === '' ? 'Saved.' : `Saved. The letter will say: you received ${words}.`;
-		});
-	}
-
-	/**
-	 * Only a plan whose letter states a value needs the words: one with a value and a
-	 * contribution. So does a plan that was just refused for them.
-	 */
-	function showsDescription(row: PriceRow): boolean {
-		if (asked === row.planId) return true;
-		return (
-			row.priceCents !== null &&
-			statesValue({ priceCents: row.priceCents, valueCents: row.valueCents ?? 0 })
-		);
-	}
-
-	function badge(row: PriceRow): string {
-		if (row.priceCents === null) return 'No price yet';
-		return letterBadge({ priceCents: row.priceCents, valueCents: row.valueCents ?? 0 });
-	}
 </script>
 
 <p class="crumb"><a href={resolve('/settings')}>Settings</a> › Price list</p>
 
-{#if failed}
+{#if screen.failed}
 	<h1>Price list</h1>
 	<p class="notice error" role="alert">
 		The database could not be read. Close the app and open it again.
 	</p>
-{:else if list}
+{:else if screen.list}
+	{@const list = screen.list}
 	<h1>Price list</h1>
 	<p class="notice">
 		<strong>Why two numbers?</strong> The price is what the subscriber pays. The value is what the subscription
@@ -182,14 +45,14 @@
 				type="date"
 				value={list.date}
 				onchange={(event) => {
-					void chooseDay(event.currentTarget);
+					void screen.chooseDay(event.currentTarget);
 				}}
 			/>
 		</label>
 		<p class="muted">
 			If the new prices started earlier, for example on the website, choose that day.
 		</p>
-		{#if dayRefused}
+		{#if screen.dayRefused}
 			<p class="notice error" role="alert">Choose a day for the change.</p>
 		{/if}
 	</div>
@@ -226,11 +89,11 @@
 										aria-label="Name of {row.planName}"
 										value={row.shortName}
 										onchange={(event) => {
-											saveShortName(row, event.currentTarget);
+											void screen.saveShortName(row, event.currentTarget);
 										}}
 									/>
 									<span class="muted paypal">PayPal: {row.planName}</span>
-									{#if showsDescription(row)}
+									{#if screen.showsDescription(row)}
 										<label class="received">
 											<span>On the letter: you received</span>
 											<input
@@ -238,7 +101,7 @@
 												placeholder="a one-year … subscription to Western Friend"
 												value={row.letterDescription ?? ''}
 												onchange={(event) => {
-													saveDescription(row, event.currentTarget);
+													void screen.saveDescription(row, event.currentTarget);
 												}}
 											/>
 										</label>
@@ -254,7 +117,7 @@
 											value={shown(row, column.part)}
 											disabled={row.priceCents === null && column.part !== 'price'}
 											onchange={(event) => {
-												savePart(row, column.part, event.currentTarget);
+												void screen.savePart(row, column.part, event.currentTarget);
 											}}
 										/>
 										{#if column.part === 'price' && row.validFrom}
@@ -264,10 +127,10 @@
 								{/each}
 								<td><span class="badge">{badge(row)}</span></td>
 							</tr>
-							{#if saved?.planId === row.planId}
+							{#if screen.saved?.planId === row.planId}
 								<tr class="result">
 									<td colspan="5">
-										<p class={['notice', saved.ok ? 'ok' : 'error']}>{saved.text}</p>
+										<p class={['notice', screen.saved.ok ? 'ok' : 'error']}>{screen.saved.text}</p>
 									</td>
 								</tr>
 							{/if}
@@ -277,7 +140,7 @@
 			{/each}
 		</table>
 		<!-- The message under the row, repeated here for a screen reader. -->
-		<div role="status" class="visually-hidden">{saved?.text ?? ''}</div>
+		<div role="status" class="visually-hidden">{screen.saved?.text ?? ''}</div>
 	</section>
 {:else}
 	<h1>Price list</h1>
