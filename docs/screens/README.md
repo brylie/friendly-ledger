@@ -13,6 +13,10 @@ Each screen exists three times: as an artboard on the design canvas, as a spec p
 
 The canvas is kept outside this repository. `docs/design/design.html` is an export of it and can be older than the canvas. An artboard is named by its file on the canvas, without the ending: `PriceList`.
 
+## A change saved, a screen not updated
+
+After a change is saved, the screen reads the records again to show it. When that read fails, the change is still saved, so the message must not say "Nothing was changed". It gives what was done, then "This screen could not be updated. Open it again to see the change." For example: "Saved. This screen could not be updated. Open it again to see the change." This holds on every screen.
+
 ## The screens
 
 Each spec page says where it stands in a line that starts with "Where it stands:", right under its "Design:" line. When a screen changes, update that line in the same commit. This list changes only when a screen is added or removed.

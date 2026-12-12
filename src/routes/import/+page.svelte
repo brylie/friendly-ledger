@@ -152,6 +152,10 @@
 	<h2 id="history-heading">Earlier imports</h2>
 	{#if !screen.historyLoaded}
 		<p class="muted">Loading…</p>
+	{:else if screen.historyFailed}
+		<p class="notice error">
+			The list of imports could not be read. Open Import again to try again.
+		</p>
 	{:else if screen.history.length === 0}
 		<p class="muted">
 			No imports yet. Download the month's statement from PayPal, then choose the file here.

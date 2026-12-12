@@ -3,6 +3,7 @@
 import { loadDonor, saveDonor, type DonorFields, type DonorView } from '#lib/db/donors.ts';
 import { listTaxYears, startYear } from '#lib/db/letters.ts';
 import type { Sql } from '#lib/db/sql.ts';
+import { NOT_SHOWN } from '#lib/screens/not-shown.ts';
 
 export class DonorScreen {
 	view = $state.raw<DonorView | null>(null);
@@ -48,15 +49,21 @@ export class DonorScreen {
 		try {
 			const saved = await saveDonor(this.sql, this.view.id, this.fields);
 			this.nameMissing = !saved.ok;
-			if (saved.ok) {
-				this.view = await loadDonor(this.sql, this.view.id, this.view.lettersYear);
-				this.fields = this.view === null ? null : { ...this.view.fields };
-				this.result = { ok: true, text: 'Saved.' };
-			} else {
+			if (!saved.ok) {
 				this.result = { ok: false, text: 'Type a name. Nothing was saved.' };
+				return;
 			}
 		} catch {
 			this.result = { ok: false, text: 'The changes could not be saved. Nothing was changed.' };
+			this.saving = false;
+			return;
+		}
+		try {
+			this.view = await loadDonor(this.sql, this.view.id, this.view.lettersYear);
+			this.fields = this.view === null ? null : { ...this.view.fields };
+			this.result = { ok: true, text: 'Saved.' };
+		} catch {
+			this.result = { ok: false, text: `Saved. ${NOT_SHOWN}` };
 		} finally {
 			this.saving = false;
 		}

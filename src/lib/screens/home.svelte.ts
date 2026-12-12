@@ -16,6 +16,7 @@ import {
 	type Step,
 	type StepKey
 } from '#lib/domain/home.ts';
+import { NOT_SHOWN } from '#lib/screens/not-shown.ts';
 
 /** Reads the backup folders (D74). */
 export type ReadBackups = () => Promise<FolderStatus[]>;
@@ -139,14 +140,21 @@ export class HomeScreen {
 		this.message = null;
 		try {
 			await reopenMonth(this.sql, this.home.year, month);
-			this.home = await loadHome(this.sql, this.today());
-			this.chosen = month;
-			this.message = { text: `${nameOfMonth(month)} is open again.`, kind: 'ok' };
 		} catch {
 			this.message = {
 				text: 'The month could not be reopened. Nothing was changed.',
 				kind: 'error'
 			};
+			this.busy = false;
+			return;
+		}
+		const text = `${nameOfMonth(month)} is open again.`;
+		try {
+			this.home = await loadHome(this.sql, this.today());
+			this.chosen = month;
+			this.message = { text, kind: 'ok' };
+		} catch {
+			this.message = { text: `${text} ${NOT_SHOWN}`, kind: 'error' };
 		}
 		this.busy = false;
 	}

@@ -116,6 +116,21 @@ describe('HomeScreen', () => {
 		expect(screen.busy).toBe(false);
 	});
 
+	it('says a month was reopened when Home cannot read it back', async () => {
+		sql.run("INSERT INTO months (id, year, month, status) VALUES (1, 2026, 11, 'closed')");
+		payment(1, 1, '2026-11-14', 'confirmed');
+		await screen.load(fineFolders);
+		const select = sql.select.bind(sql);
+		sql.select = () => Promise.reject(new Error('disk busy'));
+		await screen.reopen(11);
+		sql.select = select;
+		expect(screen.message).toEqual({
+			text: 'November is open again. This screen could not be updated. Open it again to see the change.',
+			kind: 'error'
+		});
+		expect(sql.all('SELECT status FROM months WHERE id = 1')).toEqual([{ status: 'open' }]);
+	});
+
 	it('lists possible duplicate donors with the payment that asks about them', async () => {
 		sql.run('INSERT INTO months (id, year, month) VALUES (1, 2026, 11)');
 		payment(1, 1, '2026-11-14', 'suggested');

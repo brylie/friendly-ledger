@@ -30,6 +30,7 @@ import {
 } from '#lib/domain/checks.ts';
 import { formatDate } from '#lib/domain/import-plan.ts';
 import { formatCents } from '#lib/domain/money.ts';
+import { NOT_SHOWN } from '#lib/screens/not-shown.ts';
 import { refreshTodo } from '#lib/todo.svelte.ts';
 
 export interface Row extends CheckDraft {
@@ -143,6 +144,15 @@ export class ChecksScreen {
 			loadCheckChoices(this.sql),
 			loadSavedChecks(this.sql)
 		]);
+	}
+
+	/** After a change that was saved: a failed read must not say the change failed. */
+	private async refreshAfterChange() {
+		try {
+			await this.refresh();
+		} catch {
+			this.error = NOT_SHOWN;
+		}
 	}
 
 	async load() {
@@ -282,7 +292,7 @@ export class ChecksScreen {
 			const count = entries.length === 1 ? '1 check' : `${entries.length} checks`;
 			this.saved = `Saved the deposit of ${formatDate(draft.depositDate)}: ${count}, ${formatCents(this.balance.totalCents)}.`;
 			this.draft = null;
-			await this.refresh();
+			await this.refreshAfterChange();
 		} catch (problem) {
 			this.error = `The deposit was not saved. ${describe(problem)}`;
 		} finally {
@@ -302,7 +312,7 @@ export class ChecksScreen {
 			void refreshTodo(this.sql);
 			this.saved = `Deleted the deposit of ${formatDate(draft.depositDate)}.`;
 			this.draft = null;
-			await this.refresh();
+			await this.refreshAfterChange();
 		} catch (problem) {
 			this.error = `The deposit was not deleted. ${describe(problem)}`;
 		} finally {
