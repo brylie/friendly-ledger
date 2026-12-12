@@ -64,9 +64,10 @@ local fast = new Mapping<String, Step> {
   }
 
   // 4. Plain-language copy and the glossary (docs/glossary.md), using the
-  //    Vale rules in .vale/. Docs and Svelte components (UI text) only.
+  //    Vale rules in .vale/. Docs, Svelte components and the strings in screen
+  //    classes (UI text) only.
   ["vale"] {
-    glob = List("docs/**/*.md", "README.md", "AGENTS.md", "CONTRIBUTING.md", "src/**/*.svelte")
+    glob = List("docs/**/*.md", "README.md", "AGENTS.md", "CONTRIBUTING.md", "src/**/*.svelte", "src/lib/screens/*.svelte.ts")
     check = "vale {{files}}"
   }
 }

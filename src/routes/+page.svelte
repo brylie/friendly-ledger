@@ -2,41 +2,16 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { backupStatus } from '#lib/backups.ts';
-	import { reopenMonth } from '#lib/db/close.ts';
-	import { loadHome, type HomeView } from '#lib/db/home.ts';
 	import { appSql } from '#lib/db/sql.ts';
 	import {
 		checklist,
-		currentMonth,
-		monthLine,
 		monthState,
 		nameOfMonth,
-		nextStep,
 		STATE_LABELS,
-		type MonthFacts,
-		type MonthState,
-		type Step,
-		type StepKey
+		type MonthState
 	} from '#lib/domain/home.ts';
-	import { backupWarning, lastBackupLine, type FolderStatus } from '#lib/domain/backups.ts';
-
-	let home = $state.raw<HomeView | null>(null);
-	let failed = $state(false);
-	/** The backup folders (D74). null until read, or when they could not be read. */
-	let backups = $state.raw<FolderStatus[] | null>(null);
-	/** The month the editor chose in the row of months. null: the month she is working on. */
-	let chosen = $state<number | null>(null);
-
-	const routes = {
-		import: '/import',
-		categorize: '/categorize',
-		checks: '/checks',
-		close: '/close'
-	} as const satisfies Record<StepKey, string>;
-
-	/** The message after reopening a month. */
-	let message = $state<{ text: string; kind: 'ok' | 'error' } | null>(null);
-	let busy = $state(false);
+	import { lastBackupLine } from '#lib/domain/backups.ts';
+	import { HomeScreen, routes, spoken, type Progress } from '#lib/screens/home.svelte.ts';
 
 	// A shape for each state, so the state never depends on color alone.
 	const marks: Record<MonthState, string> = {
@@ -52,136 +27,41 @@
 		return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 	}
 
-	onMount(async () => {
-		try {
-			home = await loadHome(appSql, today());
-		} catch {
-			failed = true;
-		}
-		backups = await backupStatus().catch(() => null);
+	const screen = new HomeScreen(appSql, today, () => new Date());
+
+	onMount(() => {
+		void screen.load(backupStatus);
 	});
-
-	/** "2026-11": a month of the tax year shown, for the Close month screen's address. */
-	function monthKey(month: number): string {
-		const year = home?.year ?? Number(today().slice(0, 4));
-		return `${year}-${String(month).padStart(2, '0')}`;
-	}
-
-	async function reopen(month: number): Promise<void> {
-		if (!home) return;
-		busy = true;
-		message = null;
-		try {
-			await reopenMonth(appSql, home.year, month);
-			home = await loadHome(appSql, today());
-			chosen = month;
-			message = { text: `${nameOfMonth(month)} is open again.`, kind: 'ok' };
-		} catch {
-			message = { text: 'The month could not be reopened. Nothing was changed.', kind: 'error' };
-		}
-		busy = false;
-	}
-
-	const working = $derived(home ? currentMonth(home.months) : null);
-	const current = $derived(home?.months.find((month) => month.month === chosen) ?? working);
-	const next = $derived(current ? nextStep(current) : null);
-
-	type Progress = 'done' | 'now' | 'later';
-
-	/** Done, the next step (the button under the list is its action), or a later step. */
-	function progressOf(step: Step): Progress {
-		if (step.done) return 'done';
-		return step.key === next?.key ? 'now' : 'later';
-	}
 
 	const stepMarks: Record<Progress, string> = { done: '✓', now: '→', later: '○' };
 	const stepWords: Record<Progress, string> = { done: 'Done:', now: 'Next:', later: 'Later:' };
-
-	/** "October, to do, 12 to categorize": what a screen reader hears for a month. */
-	function spoken(month: MonthFacts): string {
-		const state = STATE_LABELS[monthState(month)].toLowerCase();
-		return [nameOfMonth(month.month), state, monthLine(month)].filter(Boolean).join(', ');
-	}
-
-	const backupHelp = $derived(backups ? backupWarning(backups, new Date()) : null);
-
-	// Exceptions only: what the steps of a month do not cover.
-	const attention = $derived.by(() => {
-		if (!home) return [];
-		const { unlinkedSubscriptions, possibleMatches, batchesOff } = home.attention;
-		const one = (count: number, single: string, many: string) =>
-			`${count} ${count === 1 ? single : many}`;
-		return [
-			{
-				count: possibleMatches,
-				title: one(possibleMatches, 'possible duplicate donor', 'possible duplicate donors'),
-				text: 'Check whether they are the same person.',
-				// Opens the payment whose card asks "Same person" or "New donor".
-				route:
-					home.attention.matchPaymentId === null
-						? routes.categorize
-						: (`/categorize?payment=${home.attention.matchPaymentId}` as const),
-				action: 'Open payment'
-			},
-			{
-				count: unlinkedSubscriptions,
-				title: one(
-					unlinkedSubscriptions,
-					'PayPal subscription is not linked to a plan',
-					'PayPal subscriptions are not linked to a plan'
-				),
-				text: 'Its payment is confirmed, but two plans share the price. Choose the plan on the payment.',
-				route: routes.categorize,
-				action: 'Open payments'
-			},
-			{
-				count: batchesOff,
-				title: one(
-					batchesOff,
-					'deposit does not match the bank statement',
-					'deposits do not match the bank statement'
-				),
-				text: 'A missing check or a typing mistake is the usual cause.',
-				route: routes.checks,
-				action: 'Open checks'
-			},
-			{
-				count: backupHelp ? 1 : 0,
-				title: 'Backups need a look',
-				text: backupHelp ?? '',
-				// Opens Settings at its Backups section.
-				route: '/settings#backups' as const,
-				action: 'Open Settings'
-			}
-		].filter((row) => row.count > 0);
-	});
 </script>
 
-{#if failed}
+{#if screen.failed}
 	<h1>Home</h1>
 	<p class="notice error" role="alert">
 		The database could not be read. Close the app and open it again.
 	</p>
-{:else if home}
+{:else if screen.home}
 	<header class="top">
-		<h1>Tax year {home.year}</h1>
+		<h1>Tax year {screen.home.year}</h1>
 		<p class="muted">Work through one month at a time. Letters go out in January.</p>
 	</header>
 
 	<section aria-labelledby="months-heading">
 		<h2 id="months-heading" class="visually-hidden">Months</h2>
 		<ol class="months">
-			{#each home.months as month (month.month)}
+			{#each screen.home.months as month (month.month)}
 				{@const state = monthState(month)}
 				<li>
 					<button
 						type="button"
-						class={['chip', state, { current: month === current }]}
-						aria-pressed={month === current}
+						class={['chip', state, { current: month === screen.current }]}
+						aria-pressed={month === screen.current}
 						aria-label={spoken(month)}
 						title={spoken(month)}
 						onclick={() => {
-							chosen = month.month;
+							screen.chosen = month.month;
 						}}
 					>
 						<span class="mark" aria-hidden="true">{marks[state]}</span>
@@ -192,19 +72,19 @@
 		</ol>
 	</section>
 
-	{#if current}
-		{@const state = monthState(current)}
+	{#if screen.current}
+		{@const state = monthState(screen.current)}
 		<section class="card month" aria-labelledby="current-heading">
 			<div class="month-head">
-				<h2 id="current-heading">{nameOfMonth(current.month)}</h2>
+				<h2 id="current-heading">{nameOfMonth(screen.current.month)}</h2>
 				<span class={['state', state]}>
 					<span aria-hidden="true">{marks[state]}</span>
 					{STATE_LABELS[state]}
 				</span>
 			</div>
 			<ol class="steps">
-				{#each checklist(current) as step (step.key)}
-					{@const progress = progressOf(step)}
+				{#each checklist(screen.current) as step (step.key)}
+					{@const progress = screen.progressOf(step)}
 					<li class={progress} aria-current={progress === 'now' ? 'step' : undefined}>
 						<span class="mark" aria-hidden="true">{stepMarks[progress]}</span>
 						<span class="visually-hidden">{stepWords[progress]}</span>
@@ -215,31 +95,34 @@
 					</li>
 				{/each}
 			</ol>
-			{#if next}
+			{#if screen.next}
 				<a
 					class="button next"
-					href={next.key === 'close'
-						? resolve(`/close?month=${monthKey(current.month)}`)
-						: resolve(routes[next.key])}
+					href={screen.next.key === 'close'
+						? resolve(`/close?month=${screen.monthKey(screen.current.month)}`)
+						: resolve(routes[screen.next.key])}
 				>
-					{next.label}
+					{screen.next.label}
 				</a>
-			{:else if current.closed}
+			{:else if screen.current.closed}
 				<p class="closed-line">
 					This month is closed and sent to the bookkeeper. Reopen it to change a payment.
 				</p>
 				<button
 					type="button"
 					class="button secondary"
-					disabled={busy}
-					onclick={() => reopen(current.month)}
+					disabled={screen.busy}
+					onclick={() => {
+						// The button shows only for the month in this card.
+						if (screen.current) void screen.reopen(screen.current.month);
+					}}
 				>
-					Reopen {nameOfMonth(current.month)}
+					Reopen {nameOfMonth(screen.current.month)}
 				</button>
 			{/if}
 			<div role="status">
-				{#if message}
-					<p class={['notice', message.kind]}>{message.text}</p>
+				{#if screen.message}
+					<p class={['notice', screen.message.kind]}>{screen.message.text}</p>
 				{/if}
 			</div>
 		</section>
@@ -252,11 +135,11 @@
 
 	<section class="card attention" aria-labelledby="attention-heading">
 		<h2 id="attention-heading">Needs your attention</h2>
-		{#if attention.length === 0}
+		{#if screen.attention.length === 0}
 			<p class="muted">Nothing needs your attention.</p>
 		{:else}
 			<ul class="rows">
-				{#each attention as row (row.title)}
+				{#each screen.attention as row (row.title)}
 					<li>
 						<span class="what">
 							<strong>{row.title}</strong>
@@ -269,8 +152,8 @@
 		{/if}
 	</section>
 
-	{#if backups}
-		<p class="muted backup-line">{lastBackupLine(backups)}</p>
+	{#if screen.backups}
+		<p class="muted backup-line">{lastBackupLine(screen.backups)}</p>
 	{/if}
 {:else}
 	<h1>Home</h1>

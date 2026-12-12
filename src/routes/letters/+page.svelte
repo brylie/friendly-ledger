@@ -2,37 +2,15 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
-	import {
-		listTaxYears,
-		lettersToPrint,
-		loadLetters,
-		loadRecipients,
-		markLettersSent,
-		printingBlocked,
-		startYear,
-		type LettersView
-	} from '#lib/db/letters.ts';
 	import ChecklistMark from '#lib/components/ChecklistMark.svelte';
 	import { appSql } from '#lib/db/sql.ts';
 	import { formatDate } from '#lib/domain/import-plan.ts';
 	import { letterDate } from '#lib/domain/letter.ts';
 	import { formatCents } from '#lib/domain/money.ts';
-	import { recipientsCsv, versionName } from '#lib/domain/recipients.ts';
-	import { writeXlsx } from '#lib/domain/xlsx.ts';
-	import { yearSheetData, yearTitle } from '#lib/domain/year-export.ts';
-	import { loadYearExport } from '#lib/db/year-export.ts';
+	import { versionName } from '#lib/domain/recipients.ts';
 	import { saveExport } from '#lib/save-export.ts';
-	import { saveLettersPdf, type SaveMessage } from '#lib/save-letters.ts';
-
-	let view = $state.raw<LettersView | null>(null);
-	let failed = $state(false);
-	let exporting = $state(false);
-	/** The message after the last export. */
-	let message = $state<{ text: string; kind: 'ok' | 'warn' | 'error' } | null>(null);
-	let busy = $state(false);
-	/** The message after the last letter save or "Mark as sent". */
-	let letterMessage = $state<SaveMessage | null>(null);
-	let sendDialog = $state<HTMLDialogElement>();
+	import { saveLettersPdf } from '#lib/save-letters.ts';
+	import { count, LettersScreen } from '#lib/screens/letters.svelte.ts';
 
 	function today(): string {
 		const now = new Date();
@@ -40,131 +18,39 @@
 		return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 	}
 
-	async function load(year: number | null = view?.year ?? null) {
-		failed = false;
-		message = null;
-		try {
-			view = await loadLetters(appSql, year ?? startYear(await listTaxYears(appSql), today()));
-		} catch {
-			failed = true;
-		}
-	}
+	const screen = new LettersScreen(appSql, today);
+	let sendDialog = $state<HTMLDialogElement>();
 
 	onMount(() => {
-		void load();
+		void screen.load();
 	});
-
-	/** Saves every categorized payment of the year where the editor chooses (D79). */
-	async function exportYear(year: number) {
-		exporting = true;
-		message = null;
-		try {
-			const rows = await loadYearExport(appSql, year);
-			if (rows.length === 0) {
-				message = {
-					text: `No payments from ${year} are categorized yet. There is nothing to export.`,
-					kind: 'warn'
-				};
-			} else {
-				const saved = await saveExport(
-					`${yearTitle(year)}.xlsx`,
-					writeXlsx(yearSheetData(year, rows))
-				);
-				if (saved !== null) message = { text: `Saved ${saved}.`, kind: 'ok' };
-			}
-		} catch {
-			message = {
-				text: 'The file could not be saved. Choose another folder and try again.',
-				kind: 'error'
-			};
-		}
-		exporting = false;
-	}
-
-	function count(n: number, one: string, many: string): string {
-		return `${n} ${n === 1 ? one : many}`;
-	}
-
-	const checklist = $derived(view?.checklist ?? null);
-	const blocked = $derived(checklist !== null && printingBlocked(checklist));
-	const drafts = $derived(view?.letters.filter((letter) => letter.sentAt === null).length ?? 0);
-
-	/** Runs one save or change, and shows its message. */
-	async function act(work: () => Promise<SaveMessage | null>) {
-		busy = true;
-		letterMessage = null;
-		letterMessage = await work();
-		busy = false;
-	}
-
-	function savePdf(year: number) {
-		return act(async () => {
-			try {
-				const letters = await lettersToPrint(appSql, year, today());
-				return await saveLettersPdf(`Letters ${year}.pdf`, letters);
-			} catch {
-				return { kind: 'error', text: 'The PDF could not be saved. Nothing was changed.' };
-			}
-		});
-	}
-
-	function saveRecipients(year: number) {
-		return act(async () => {
-			try {
-				const csv = recipientsCsv(await loadRecipients(appSql, year));
-				const saved = await saveExport(
-					`Letter recipients ${year}.csv`,
-					new TextEncoder().encode(csv)
-				);
-				return saved === null ? null : { kind: 'ok', text: `Saved ${saved}.` };
-			} catch {
-				return {
-					kind: 'error',
-					text: 'The recipient list could not be saved. Nothing was changed.'
-				};
-			}
-		});
-	}
 
 	function markSent(year: number) {
 		sendDialog?.close();
-		return act(async () => {
-			try {
-				const n = await markLettersSent(appSql, year, today());
-				await load(year);
-				return { kind: 'ok', text: `${count(n, 'letter is', 'letters are')} marked as sent.` };
-			} catch {
-				return {
-					kind: 'error',
-					text: 'The letters could not be marked as sent. Nothing was changed.'
-				};
-			}
-		});
+		return screen.markSent(year);
 	}
 </script>
 
-{#if failed}
+{#if screen.failed}
 	<h1>Year-end letters</h1>
 	<p class="notice error" role="alert">The letters could not be loaded. Nothing was changed.</p>
-	<button type="button" class="button secondary" onclick={() => load()}>Try again</button>
-{:else if !view || !checklist}
+	<button type="button" class="button secondary" onclick={() => screen.load()}>Try again</button>
+{:else if !screen.view || !screen.checklist}
 	<h1>Year-end letters</h1>
 	<p class="muted" role="status">Loading the letters…</p>
 {:else}
 	<div class="title">
-		<h1>Year-end letters for {view.year}</h1>
-		{#if view.years.length > 1}
+		<h1>Year-end letters for {screen.view.year}</h1>
+		{#if screen.view.years.length > 1}
 			<label class="year">
 				<span class="visually-hidden">Tax year</span>
 				<select
-					value={view.year}
+					value={screen.view.year}
 					onchange={(event) => {
-						message = null;
-						letterMessage = null;
-						void load(Number(event.currentTarget.value));
+						void screen.chooseYear(Number(event.currentTarget.value));
 					}}
 				>
-					{#each view.years as year (year)}
+					{#each screen.view.years as year (year)}
 						<option value={year}>{year}</option>
 					{/each}
 				</select>
@@ -173,28 +59,28 @@
 		<button
 			type="button"
 			class="button secondary export"
-			disabled={exporting}
+			disabled={screen.exporting}
 			aria-describedby="export-help"
-			onclick={() => view && exportYear(view.year)}
+			onclick={() => screen.view && screen.exportYear(screen.view.year, saveExport)}
 		>
 			Export the year
 		</button>
 	</div>
 	<p class="muted" id="export-help">
-		"Export the year" saves every categorized payment of {view.year} as an Excel file (.xlsx). It has
-		money in and money out, PayPal and checks, one row per split line.
+		"Export the year" saves every categorized payment of {screen.view.year} as an Excel file (.xlsx).
+		It has money in and money out, PayPal and checks, one row per split line.
 	</p>
 	<div role="status">
-		{#if message}
-			<p class={['notice', message.kind]}>{message.text}</p>
+		{#if screen.message}
+			<p class={['notice', screen.message.kind]}>{screen.message.text}</p>
 		{/if}
 	</div>
 	<p class="muted">
-		One letter for each donor, with their contribution total for {view.year}. The letters are built
-		from the payments you have categorized.
+		One letter for each donor, with their contribution total for {screen.view.year}. The letters are
+		built from the payments you have categorized.
 	</p>
 	<p>
-		Who gets a letter: every donor whose {view.year} contribution total is more than $0.00.
+		Who gets a letter: every donor whose {screen.view.year} contribution total is more than $0.00.
 	</p>
 
 	<div class="columns">
@@ -202,24 +88,24 @@
 			<h2 id="before-heading">Before you send</h2>
 			<ul>
 				<li>
-					{#if checklist.toCategorize > 0}
+					{#if screen.checklist.toCategorize > 0}
 						<ChecklistMark kind="todo" />
 						<div>
-							<strong>{count(checklist.toCategorize, 'payment', 'payments')}</strong>
-							from {view.year}
-							{checklist.toCategorize === 1 ? 'is' : 'are'} not categorized yet. Their contributions are
-							not in the totals below. Open Categorize payments, confirm or decide each one, then come
-							back here.
+							<strong>{count(screen.checklist.toCategorize, 'payment', 'payments')}</strong>
+							from {screen.view.year}
+							{screen.checklist.toCategorize === 1 ? 'is' : 'are'} not categorized yet. Their contributions
+							are not in the totals below. Open Categorize payments, confirm or decide each one, then
+							come back here.
 							<a href={resolve('/categorize')}>Categorize payments</a>
 						</div>
 					{:else}
 						<ChecklistMark kind="done" />
-						<div>All {view.year} payments are categorized.</div>
+						<div>All {screen.view.year} payments are categorized.</div>
 					{/if}
 				</li>
 
-				{#if checklist.missingDescriptions.length > 0}
-					{@const n = checklist.missingDescriptions.length}
+				{#if screen.checklist.missingDescriptions.length > 0}
+					{@const n = screen.checklist.missingDescriptions.length}
 					<li>
 						<ChecklistMark kind="todo" />
 						<div>
@@ -228,11 +114,11 @@
 							received. {n === 1 ? 'Its letter' : 'Their letters'} cannot say it. Open the letter to see
 							which payment it is.
 							<ul class="names">
-								{#each checklist.missingDescriptions as entry (entry.id)}
+								{#each screen.checklist.missingDescriptions as entry (entry.id)}
 									<li>
 										<a
 											href={resolve('/letters/[year]/[donor]', {
-												year: String(view.year),
+												year: String(screen.view.year),
 												donor: String(entry.donorId)
 											})}
 										>
@@ -246,8 +132,8 @@
 					</li>
 				{/if}
 
-				{#if checklist.possibleMatches.length > 0}
-					{@const n = checklist.possibleMatches.length}
+				{#if screen.checklist.possibleMatches.length > 0}
+					{@const n = screen.checklist.possibleMatches.length}
 					<li>
 						<ChecklistMark kind="check" />
 						<div>
@@ -256,7 +142,7 @@
 							two letters, each with part of the total. Open Categorize payments and answer "Same person"
 							or "New donor" for each.
 							<ul class="names">
-								{#each checklist.possibleMatches as entry (entry.donorId)}
+								{#each screen.checklist.possibleMatches as entry (entry.donorId)}
 									<li>{entry.name}</li>
 								{/each}
 							</ul>
@@ -265,8 +151,8 @@
 					</li>
 				{/if}
 
-				{#if checklist.noAddress > 0}
-					{@const n = checklist.noAddress}
+				{#if screen.checklist.noAddress > 0}
+					{@const n = screen.checklist.noAddress}
 					<li>
 						<ChecklistMark kind="info" />
 						<div>
@@ -279,60 +165,60 @@
 					</li>
 				{/if}
 			</ul>
-			<p class={['notice', !blocked && 'ok']}>
-				{blocked
+			<p class={['notice', !screen.blocked && 'ok']}>
+				{screen.blocked
 					? 'You can read every letter now. Printing waits until the items marked To do are done.'
 					: 'The letters are ready.'}
 			</p>
 		</section>
 
 		<section class="card letters" aria-labelledby="letters-heading">
-			{#if view.letters.length === 0}
+			{#if screen.view.letters.length === 0}
 				<h2 id="letters-heading">No letters yet</h2>
 				<p>
-					No donor has a contribution in {view.year} yet. Letters appear here when payments are categorized
-					as contributions.
+					No donor has a contribution in {screen.view.year} yet. Letters appear here when payments are
+					categorized as contributions.
 				</p>
 				<a href={resolve('/categorize')}>Categorize payments</a>
 			{:else}
-				<h2 id="letters-heading">{count(view.letters.length, 'letter', 'letters')}</h2>
-				<p class="muted">Total of all letters: {formatCents(view.totalCents)}</p>
-				{@const year = view.year}
+				<h2 id="letters-heading">{count(screen.view.letters.length, 'letter', 'letters')}</h2>
+				<p class="muted">Total of all letters: {formatCents(screen.view.totalCents)}</p>
+				{@const year = screen.view.year}
 				<div class="actions">
 					<button
 						type="button"
 						class="button"
-						disabled={busy || blocked || drafts === 0}
-						onclick={() => savePdf(year)}
+						disabled={screen.busy || screen.blocked || screen.drafts === 0}
+						onclick={() => screen.savePdf(year, saveLettersPdf)}
 					>
 						Save letters for printing (PDF)
 					</button>
 					<button
 						type="button"
 						class="button secondary"
-						disabled={busy}
-						onclick={() => saveRecipients(year)}
+						disabled={screen.busy}
+						onclick={() => screen.saveRecipients(year, saveExport)}
 					>
 						Save recipient list (CSV)
 					</button>
 					<button
 						type="button"
 						class="button secondary"
-						disabled={busy || blocked || drafts === 0}
+						disabled={screen.busy || screen.blocked || screen.drafts === 0}
 						onclick={() => sendDialog?.showModal()}
 					>
 						Mark as sent…
 					</button>
 				</div>
-				{#if drafts === 0}
+				{#if screen.drafts === 0}
 					<p class="muted">Every {year} letter is sent.</p>
 				{/if}
-				{#if letterMessage}
+				{#if screen.letterMessage}
 					<p
-						class={['notice', letterMessage.kind]}
-						role={letterMessage.kind === 'error' ? 'alert' : 'status'}
+						class={['notice', screen.letterMessage.kind]}
+						role={screen.letterMessage.kind === 'error' ? 'alert' : 'status'}
 					>
-						{letterMessage.text}
+						{screen.letterMessage.text}
 					</p>
 				{/if}
 				<table class="list">
@@ -346,12 +232,12 @@
 						</tr>
 					</thead>
 					<tbody>
-						{#each view.letters as letter (letter.donorId)}
+						{#each screen.view.letters as letter (letter.donorId)}
 							<tr>
 								<td>
 									<a
 										href={resolve('/letters/[year]/[donor]', {
-											year: String(view.year),
+											year: String(screen.view.year),
 											donor: String(letter.donorId)
 										})}
 									>
@@ -372,7 +258,7 @@
 	</div>
 
 	<dialog bind:this={sendDialog} aria-labelledby="send-heading">
-		<h2 id="send-heading">Mark {count(drafts, 'letter', 'letters')} as sent?</h2>
+		<h2 id="send-heading">Mark {count(screen.drafts, 'letter', 'letters')} as sent?</h2>
 		<p>
 			Each letter keeps the copy it has now, dated today, {letterDate(today())}. A sent letter never
 			changes, and its payments can no longer be changed on Categorize payments. This cannot be
@@ -382,8 +268,8 @@
 			<button
 				type="button"
 				class="button"
-				disabled={busy}
-				onclick={() => markSent(view?.year ?? 0)}
+				disabled={screen.busy}
+				onclick={() => markSent(screen.view?.year ?? 0)}
 			>
 				Mark as sent
 			</button>

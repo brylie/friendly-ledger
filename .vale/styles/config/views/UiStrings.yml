@@ -1,0 +1,12 @@
+# Which parts of a screen class (src/lib/screens/*.svelte.ts) Vale reads: the text in its
+# strings, where the messages the editor sees now live (D83). A string with no space that
+# starts with a lowercase letter or #, . or @ is a code, a key or a module path, never UI
+# text, so it is skipped ('confirmed', 'svelte', '#lib/db/sql.ts').
+engine: tree-sitter
+scopes:
+  - name: string
+    expr: |
+      ((string (string_fragment) @string)
+        (#not-match? @string "^[a-z#.@][^ ]*$"))
+  - name: template
+    expr: (template_string) @template
