@@ -175,7 +175,7 @@ The code agent reported these differences from the proposal:
 
 ## File length
 
-`max-lines` warns when a `.ts`, `.js` or `.svelte` file has more than 400 lines, not counting blank lines and comments (decision D83). Long files are hard to read and change, and a long page usually means its state belongs in a screen module (`src/lib/screens/`) or its markup in a component. It is a warning, so the files already over the limit still pass `npm run lint`. It becomes an error once no file exceeds it.
+`max-lines` fails when a `.ts`, `.js` or `.svelte` file has more than 500 lines, not counting blank lines and comments (decision D83). Long files are hard to read and change, and a long page usually means its state belongs in a screen module (`src/lib/screens/`) or its markup in a component. A file that grows past the limit is split along a line that makes sense on its own, such as reading and changing, or one part of a screen. It is not excused with a comment that switches the rule off.
 
 ## Known friction
 

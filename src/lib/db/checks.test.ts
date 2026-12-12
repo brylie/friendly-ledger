@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { repeatNotes, SPLIT, type CheckEntry } from '#lib/domain/checks.ts';
-import { confirmPayments, countTodo, listMonths, listPayments } from './categorize.ts';
+import { countTodo, listMonths, listPayments } from './categorize-read.ts';
+import { confirmPayments } from './categorize.ts';
 import {
 	deleteBatch,
 	listBatches,

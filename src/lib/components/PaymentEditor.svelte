@@ -1,12 +1,9 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { openUrl } from '@tauri-apps/plugin-opener';
-	import type { Choices, PaymentLine, PaymentView } from '#lib/db/categorize.ts';
+	import type { Choices, PaymentLine, PaymentView } from '#lib/db/categorize-read.ts';
 	import {
-		accountsText,
 		answersFor,
 		chosenAnswer,
-		letterText,
 		OTHER,
 		paymentKind,
 		questionHeading
@@ -14,12 +11,10 @@
 	import { formatAmount, formatDate } from '#lib/domain/import-plan.ts';
 	import { letterEffect } from '#lib/domain/letter.ts';
 	import { formatCents, toCents } from '#lib/domain/money.ts';
-	import {
-		checkSplit,
-		sourceLabel as sourceText,
-		OTHER_CURRENCY_REASON,
-		splitTotalCents
-	} from '#lib/domain/suggestions.ts';
+	import { checkSplit, OTHER_CURRENCY_REASON, splitTotalCents } from '#lib/domain/suggestions.ts';
+	import { draft, type DraftLine } from '#lib/components/draft-line.ts';
+	import PaymentAnswers from '#lib/components/PaymentAnswers.svelte';
+	import PaymentDetails from '#lib/components/PaymentDetails.svelte';
 
 	// One payment of the Categorize screen, as a question with answers
 	// (docs/screens/categorize.md). The page does the saving; this component only edits.
@@ -49,31 +44,6 @@
 		onmatch,
 		onchangedonor
 	}: Props = $props();
-
-	interface DraftLine {
-		key: number;
-		accountCode: string;
-		classCode: string;
-		amount: string;
-		source: PaymentLine['source'];
-	}
-
-	/** "$1,250.00" as the text of an amount field: "1250.00". */
-	function amountText(cents: number): string {
-		return formatCents(cents).replace('$', '').replaceAll(',', '');
-	}
-
-	let nextKey = 0;
-	function draft(line: Omit<PaymentLine, 'source'>, source: PaymentLine['source']): DraftLine {
-		nextKey += 1;
-		return {
-			key: nextKey,
-			accountCode: line.accountCode,
-			classCode: line.classCode ?? '',
-			amount: amountText(line.amountCents),
-			source
-		};
-	}
 
 	function parse(amount: string): number | null {
 		try {
@@ -115,25 +85,6 @@
 	let edited = $state(false);
 	let planChoice = $state(untrack(() => String(payment.suggestedPlanId ?? '')));
 	let moreOpen = $state(false);
-	// Open from the start when the reason sends the editor to PayPal.
-	let detailsOpen = $state(
-		untrack(() =>
-			['unknown_description', 'recurring_no_price_match'].includes(payment.suggestionCode ?? '')
-		)
-	);
-
-	function choose(id: string) {
-		if (id === OTHER && pick !== OTHER) {
-			// Start from the answer chosen before, so a small change is not typed from nothing.
-			const before = answers.find((answer) => answer.id === pick);
-			if (before) {
-				lines = before.lines.map((line) => draft(line, 'user'));
-				edited = true;
-			}
-			if (lines.length === 0) addLine();
-		}
-		pick = id;
-	}
 
 	const parsed = $derived(lines.map((line) => parse(line.amount)));
 	const amountsOk = $derived(parsed.every((cents) => cents !== null));
@@ -174,10 +125,6 @@
 	function account(code: string) {
 		return choices.accounts.find((entry) => entry.code === code);
 	}
-	/** The accounts of the split editor: expense accounts for a payment out, income otherwise. */
-	const menuAccounts = $derived(
-		choices.accounts.filter((entry) => entry.kind === (payment.paymentOut ? 'expense' : 'income'))
-	);
 
 	const firstName = $derived((payment.donor?.displayName ?? '').split(' ')[0] ?? '');
 	const effect = $derived(
@@ -210,31 +157,6 @@
 		})
 	);
 
-	function addLine() {
-		const code = payment.paymentOut ? (menuAccounts[0]?.code ?? '') : choices.contributionAccount;
-		lines.push(
-			draft(
-				{
-					accountCode: code,
-					classCode: account(code)?.defaultClass ?? null,
-					amountCents: lines.length > 0 && amountsOk ? check.remainingCents : (total ?? 0)
-				},
-				'user'
-			)
-		);
-		edited = true;
-	}
-
-	function removeLine(key: number) {
-		lines = lines.filter((line) => line.key !== key);
-		edited = true;
-	}
-
-	function changeAccount(line: DraftLine) {
-		line.classCode = account(line.accountCode)?.defaultClass ?? '';
-		edited = true;
-	}
-
 	function confirm() {
 		if (canConfirm) onconfirm(chosenLines, linkPlanId);
 	}
@@ -262,29 +184,7 @@
 		if (!inside) moreOpen = false;
 	}
 
-	function open(url: string) {
-		// Opens in the editor's normal browser, where she is signed in to PayPal.
-		void openUrl(url);
-	}
-
-	const time = $derived.by(() => {
-		if (!payment.timeLocal) return '';
-		const [hours = '', minutes = ''] = payment.timeLocal.split(':');
-		const zone = payment.timeZone === 'America/Los_Angeles' ? 'Pacific' : payment.timeZone;
-		return `${Number(hours)}:${minutes} ${zone}`;
-	});
-
 	const grossLabel = $derived(formatAmount(payment.grossCents, payment.currency));
-	const sourceLabel = $derived(sourceText(payment.lines.map((line) => line.source)));
-
-	// Kept out of the markup: the prose check reads handlers there as text for the editor.
-	const PAYPAL = 'https://www.paypal.com';
-	const paymentUrl = $derived(
-		`${PAYPAL}/activity/payment/${encodeURIComponent(payment.transactionId ?? '')}`
-	);
-	const subscriptionUrl = $derived(
-		`${PAYPAL}/billing/subscriptions/${encodeURIComponent(payment.subscriptionId ?? '')}`
-	);
 </script>
 
 <svelte:window {onkeydown} onpointerdown={closeMore} onfocusin={closeMore} />
@@ -356,147 +256,23 @@
 	</div>
 
 	{#if showAnswers}
-		<fieldset class="answers" disabled={readOnly !== null}>
-			<legend class="visually-hidden">What the payment was for</legend>
-			{#each answers as answer (answer.id)}
-				{@const onLetter = letterText(answer.lines, choices.accounts, firstName)}
-				<label class={['answer', { chosen: pick === answer.id }]}>
-					<input
-						type="radio"
-						name="answer"
-						value={answer.id}
-						checked={pick === answer.id}
-						onchange={() => {
-							choose(answer.id);
-						}}
-					/>
-					<span class="what">
-						<span class="title">
-							{answer.title}
-							{#if payment.status === 'suggested' && answer.id === firstPick}
-								<span class="badge">Suggested</span>
-							{/if}
-						</span>
-						<span class="muted small">{accountsText(answer.lines, choices.accounts)}</span>
-					</span>
-					<span class={['effect', { none: onLetter === 'Not on a letter' }]}>{onLetter}</span>
-				</label>
-			{/each}
-			<label class={['answer', { chosen: pick === OTHER }]}>
-				<input
-					type="radio"
-					name="answer"
-					value={OTHER}
-					checked={pick === OTHER}
-					onchange={() => {
-						choose(OTHER);
-					}}
-				/>
-				<span class="what">
-					<span class="title">Something else…</span>
-					<span class="muted small">Split it across accounts yourself</span>
-				</span>
-				<span class="effect">
-					{pick === OTHER && splitOk ? letterText(chosenLines, choices.accounts, firstName) : ''}
-				</span>
-			</label>
-		</fieldset>
-
-		{#if pick === OTHER}
-			<div class="split">
-				<table class="list lines">
-					<thead>
-						<tr>
-							<th scope="col">Account</th>
-							<th scope="col">Class</th>
-							<th scope="col" class="amount">Amount</th>
-							<th scope="col"><span class="visually-hidden">Remove</span></th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each lines as line, index (line.key)}
-							<tr>
-								<td>
-									<select
-										aria-label="Account of line {index + 1}"
-										bind:value={line.accountCode}
-										disabled={readOnly !== null}
-										onchange={() => {
-											changeAccount(line);
-										}}
-									>
-										{#each menuAccounts as entry (entry.code)}
-											<option value={entry.code}>{entry.code} · {entry.name}</option>
-										{/each}
-									</select>
-								</td>
-								<td>
-									<select
-										aria-label="Class of line {index + 1}"
-										bind:value={line.classCode}
-										disabled={readOnly !== null}
-										onchange={() => {
-											edited = true;
-										}}
-									>
-										<option value="">No class</option>
-										{#each choices.classes as entry (entry.code)}
-											<option value={entry.code}>{entry.name}</option>
-										{/each}
-									</select>
-								</td>
-								<td class="amount">
-									<input
-										type="text"
-										inputmode="decimal"
-										aria-label="Amount of line {index + 1}"
-										aria-invalid={parsed[index] === null}
-										bind:value={line.amount}
-										disabled={readOnly !== null}
-										oninput={() => {
-											edited = true;
-										}}
-									/>
-								</td>
-								<td>
-									{#if readOnly === null}
-										<button
-											type="button"
-											class="button quiet"
-											aria-label="Remove line {index + 1}"
-											onclick={() => {
-												removeLine(line.key);
-											}}
-										>
-											Remove
-										</button>
-									{/if}
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-				{#if readOnly === null}
-					<div class="split-foot">
-						<button type="button" class="button quiet" onclick={addLine}>+ Add a line</button>
-						<div role="status">
-							{#if !amountsOk}
-								<p class="notice error">
-									⚠ An amount is not a number with at most two decimals, such as 45.00.
-								</p>
-							{:else if check.message}
-								<p class="notice error">
-									⚠ Left to assign: {formatCents(check.remainingCents)}. {check.message}. Add a line
-									for the rest, or choose another answer above.
-								</p>
-							{:else}
-								<p class="muted small">Left to assign: {formatCents(0)}</p>
-							{/if}
-						</div>
-					</div>
-				{/if}
-			</div>
-		{/if}
+		<PaymentAnswers
+			{payment}
+			{choices}
+			{answers}
+			{readOnly}
+			{total}
+			{firstPick}
+			{firstName}
+			{chosenLines}
+			{splitOk}
+			{parsed}
+			{amountsOk}
+			{check}
+			bind:pick
+			bind:lines
+			bind:edited
+		/>
 
 		<p class="muted small total" role="status">{yearTotal ?? ''}</p>
 
@@ -557,83 +333,7 @@
 		{/if}
 	</footer>
 
-	<details bind:open={detailsOpen}>
-		<summary>Details</summary>
-		<dl class="facts">
-			{#if payment.source !== 'check'}
-				<div>
-					<dt>PayPal type</dt>
-					<dd>{payment.description ?? 'Not given'}{time ? ` · ${time}` : ''}</dd>
-				</div>
-			{/if}
-			{#if payment.payerEmail}
-				<div>
-					<dt>Email</dt>
-					<dd>{payment.payerEmail}</dd>
-				</div>
-			{/if}
-			{#if payment.transactionId}
-				<div>
-					<dt>Transaction</dt>
-					<dd>
-						{payment.transactionId} ·
-						<button
-							type="button"
-							class="link"
-							onclick={() => {
-								open(paymentUrl);
-							}}
-						>
-							Open in PayPal ↗
-						</button>
-					</dd>
-				</div>
-			{/if}
-			{#if payment.source !== 'check'}
-				<div>
-					<dt>PayPal fee</dt>
-					<dd>
-						{formatCents(Math.abs(payment.feeCents))} (does not change the contribution)
-					</dd>
-				</div>
-			{/if}
-			{#if payment.subscriptionId}
-				<div>
-					<dt>Subscription</dt>
-					<dd>
-						{payment.subscriptionId} ·
-						{payment.linkedPlanName
-							? `Linked to ${payment.linkedPlanName}`
-							: 'Not linked to a plan yet'} ·
-						<button
-							type="button"
-							class="link"
-							onclick={() => {
-								open(subscriptionUrl);
-							}}
-						>
-							Open subscription ↗
-						</button>
-					</dd>
-				</div>
-			{/if}
-			{#if payment.refundOf}
-				<div>
-					<dt>Refund</dt>
-					<dd>
-						Refund of the {formatAmount(payment.refundOf.grossCents, payment.refundOf.currency)} payment
-						on {formatDate(payment.refundOf.dateLocal)}
-					</dd>
-				</div>
-			{/if}
-			{#if sourceLabel}
-				<div>
-					<dt>Source</dt>
-					<dd>{sourceLabel}</dd>
-				</div>
-			{/if}
-		</dl>
-	</details>
+	<PaymentDetails {payment} />
 </article>
 
 <style>
@@ -687,109 +387,6 @@
 		margin: 6px 0 0;
 	}
 
-	.answers {
-		display: grid;
-		gap: 8px;
-		min-width: 0;
-		margin: 0;
-		padding: 0;
-		border: 0;
-	}
-
-	.answer {
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) auto;
-		gap: 12px;
-		align-items: center;
-		padding: 12px 16px;
-		background: var(--surface);
-		border: 1px solid var(--border-strong);
-		border-radius: var(--radius-card);
-		cursor: pointer;
-	}
-
-	.answer.chosen {
-		background: var(--surface-2);
-		border-color: var(--accent);
-		box-shadow: inset 0 0 0 1px var(--accent);
-	}
-
-	.answer:has(:focus-visible) {
-		outline: 2px solid var(--focus);
-		outline-offset: 2px;
-	}
-
-	.answer input {
-		width: 18px;
-		height: 18px;
-		margin: 0;
-		accent-color: var(--accent);
-	}
-
-	.what {
-		display: grid;
-		gap: 2px;
-	}
-
-	.title {
-		font-size: 15px;
-		font-weight: 600;
-	}
-
-	.badge {
-		margin-left: 6px;
-		padding: 2px 8px;
-		font-size: 12px;
-		font-weight: 500;
-		color: var(--accent-text);
-		background: var(--accent-soft);
-		border-radius: 999px;
-	}
-
-	.effect {
-		font-size: 14px;
-		font-weight: 600;
-		text-align: right;
-	}
-
-	.effect.none {
-		font-weight: 400;
-		color: var(--text-muted);
-	}
-
-	.split {
-		padding: 12px 14px;
-		background: var(--surface-2);
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-	}
-
-	.split-foot {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 12px;
-		align-items: center;
-		justify-content: space-between;
-		margin-top: 8px;
-	}
-
-	.split-foot p {
-		margin: 0;
-	}
-
-	.lines input {
-		width: 110px;
-		text-align: right;
-	}
-
-	.lines input[aria-invalid='true'] {
-		border-color: var(--error-text);
-	}
-
-	.lines select {
-		max-width: 240px;
-	}
-
 	.total:empty {
 		display: none;
 	}
@@ -837,40 +434,6 @@
 	.popover .button {
 		justify-content: flex-start;
 		text-align: left;
-	}
-
-	details {
-		padding-top: 12px;
-		border-top: 1px solid var(--border);
-	}
-
-	summary {
-		font-size: 13px;
-		font-weight: 600;
-		color: var(--text-muted);
-		cursor: pointer;
-	}
-
-	.facts {
-		display: grid;
-		gap: 4px;
-		margin: 10px 0 0;
-		font-size: 13px;
-	}
-
-	.facts div {
-		display: grid;
-		grid-template-columns: 110px minmax(0, 1fr);
-		gap: 12px;
-		align-items: baseline;
-	}
-
-	dt {
-		color: var(--text-muted);
-	}
-
-	dd {
-		margin: 0;
 	}
 
 	.visually-hidden {

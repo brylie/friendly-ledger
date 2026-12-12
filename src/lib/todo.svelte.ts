@@ -1,4 +1,4 @@
-import { countTodo } from './db/categorize.ts';
+import { countTodo } from './db/categorize-read.ts';
 import { appSql, type Sql } from './db/sql.ts';
 
 const current = $state({ count: 0 });

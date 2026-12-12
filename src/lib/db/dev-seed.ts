@@ -1,5 +1,6 @@
 import fakeStatement from '../../../tests/fixtures/paypal-statement.csv?raw';
-import { confirmPayments, listMonths, listPayments } from './categorize.ts';
+import { listMonths, listPayments } from './categorize-read.ts';
+import { confirmPayments } from './categorize.ts';
 import { prepareImport, saveImport } from './import.ts';
 import type { Sql } from './sql.ts';
 

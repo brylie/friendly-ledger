@@ -6,7 +6,7 @@
 	import ChangeDonorDialog from '#lib/components/ChangeDonorDialog.svelte';
 	import ConfirmSimilarDialog from '#lib/components/ConfirmSimilarDialog.svelte';
 	import PaymentEditor from '#lib/components/PaymentEditor.svelte';
-	import type { PaymentLine, PaymentView } from '#lib/db/categorize.ts';
+	import type { PaymentLine, PaymentView } from '#lib/db/categorize-read.ts';
 	import { appSql } from '#lib/db/sql.ts';
 	import { monthName } from '#lib/domain/import-plan.ts';
 	import { canGoBack, canGoForward } from '#lib/domain/history.ts';
