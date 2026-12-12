@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTestSql, type TestSql } from '#lib/db/test-sql.ts';
 import type { PriceRow } from '#lib/db/reference.ts';
+import type { Param } from '#lib/db/sql.ts';
 import { PAST_CHANGE_NOTE } from '#lib/domain/prices.ts';
 import { badge, PricesScreen, shown } from './prices.svelte.ts';
 
@@ -106,6 +107,25 @@ describe('PricesScreen', () => {
 		await screen.savePart(row('Monthly $15 contribution'), 'value', { value: '5' });
 		expect(screen.saved?.ok).toBe(true);
 		expect(screen.asked).toBeNull();
+	});
+
+	it('keeps a saved price when the open payments could not be updated', async () => {
+		const select = sql.select.bind(sql);
+		// Fails only the step that suggests again for the open payments.
+		sql.select = <T>(query: string, params?: Param[]) =>
+			query.includes("allocations.source IN ('user', 'imported')")
+				? Promise.reject(new Error('disk busy'))
+				: select<T>(query, params);
+		const patron = row('Patron print subscription');
+		const field = { value: '100' };
+		await screen.savePart(patron, 'price', field);
+		expect(field.value).toBe('100');
+		expect(screen.saved).toEqual({
+			planId: patron.planId,
+			ok: false,
+			text: 'The change was saved, but the payments you have not confirmed could not be updated. Close the app, open it again and save this value once more.'
+		});
+		expect(shown(row('Patron print subscription'), 'price')).toBe('$100.00');
 	});
 
 	it('saves a short name', async () => {
