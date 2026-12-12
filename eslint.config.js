@@ -65,6 +65,8 @@ export default defineConfig(
 			complexity: ['warn', 12],
 			'max-depth': ['warn', 4],
 			'max-params': ['warn', 4],
+			// Long files are hard to read and change. Warn for now; an error once no file is over (D83).
+			'max-lines': ['warn', { max: 400, skipBlankLines: true, skipComments: true }],
 			'@typescript-eslint/consistent-type-imports': 'error',
 			'@typescript-eslint/switch-exhaustiveness-check': 'error',
 			// A forgotten await on a database write loses data without an error.
