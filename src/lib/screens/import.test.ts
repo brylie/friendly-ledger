@@ -55,6 +55,16 @@ describe('ImportScreen', () => {
 		expect(screen.history).toEqual([]);
 	});
 
+	it('explains a history that cannot be read', async () => {
+		const broken = new ImportScreen({
+			...sql,
+			select: () => Promise.reject(new Error('locked'))
+		});
+		await broken.refreshHistory();
+		expect(broken.error).toBe('The list of imports could not be read.');
+		expect(broken.historyLoaded).toBe(false);
+	});
+
 	it('previews the file and saves nothing', async () => {
 		await screen.chooseFile('paypal-statement.csv', read(statement));
 		expect(screen.step.name).toBe('preview');
