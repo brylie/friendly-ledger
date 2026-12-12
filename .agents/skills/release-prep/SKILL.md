@@ -113,6 +113,7 @@ The editor reads these in the release and, later, in the update message (issue #
 - Short sentences, glossary words ("contribution", never "gift"), no accounting jargon without a short explanation.
 - No real names, amounts or donor details. The repository is public (`fake-data` skill).
 - For a test build, one line is enough: what is being tested.
+- Plain text, no Markdown formatting: the update message shows the notes exactly as written (`docs/screens/update.md`). No `**` and no `#`. Put a heading on a line of its own, such as "New:" or "Changed:", and start each item with "- ", one level only, never indented under another item.
 
 ## 6. Open the pull request
 
