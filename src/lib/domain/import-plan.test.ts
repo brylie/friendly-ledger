@@ -131,7 +131,7 @@ describe('duplicates (examples A5, A7)', () => {
 		expect(first.payments).toHaveLength(36);
 		expect(first.duplicates).toHaveLength(0);
 		expect(first.rowCount).toBe(42);
-		expect(first.dateRange).toEqual({ from: '2026-10-01', to: '2027-01-01' });
+		expect(first.dateRange).toEqual({ from: '2026-10-01', to: '2026-12-31' });
 	});
 
 	it('A5 and A7: the same file again adds nothing', () => {

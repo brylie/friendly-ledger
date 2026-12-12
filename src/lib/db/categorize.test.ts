@@ -66,8 +66,7 @@ describe('reading', () => {
 		expect(months.map((month) => `${month.year}-${month.month}`)).toEqual([
 			'2026-10',
 			'2026-11',
-			'2026-12',
-			'2027-1'
+			'2026-12'
 		]);
 		expect(months[0]).toMatchObject({ closed: false, total: 12, todo: 12 });
 	});

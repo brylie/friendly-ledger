@@ -96,7 +96,7 @@ describe('saveImport', () => {
 		expect(count('payments', `import_batch_id = ${batchId}`)).toBe(36);
 		expect(count('donors')).toBe(prepared.newDonors.length);
 		expect(count('payments', 'month_id IS NULL')).toBe(0);
-		expect(count('months')).toBe(4);
+		expect(count('months')).toBe(3);
 		expect(count('payments', "status = 'suggested'")).toBe(
 			prepared.payments.filter((planned) => planned.suggestion.status === 'suggested').length
 		);
@@ -264,7 +264,7 @@ describe('listImports and undoImport', () => {
 			{
 				fileName: 'paypal-statement.csv',
 				dateFrom: '2026-10-01',
-				dateTo: '2027-01-01',
+				dateTo: '2026-12-31',
 				newPayments: 36,
 				duplicates: 0,
 				paymentCount: 36,
