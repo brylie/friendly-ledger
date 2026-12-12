@@ -81,25 +81,31 @@
 			<button
 				type="button"
 				class="button secondary arrow"
-				aria-label="Previous month"
-				disabled={screen.busy || screen.monthIndex <= 0}
+				aria-label={screen.previousMonth
+					? `Previous month, ${screen.previousMonth.full}`
+					: 'Previous month'}
+				disabled={screen.busy || screen.previousMonth === null}
 				onclick={() => {
 					void screen.goMonth(-1);
 				}}
 			>
-				‹
+				<span aria-hidden="true">‹</span>{#if screen.previousMonth}<span>
+						{screen.previousMonth.short}
+					</span>{/if}
 			</button>
 			<h1>{screen.monthLabel} <span class="count">· {screen.countText}</span></h1>
 			<button
 				type="button"
 				class="button secondary arrow"
-				aria-label="Next month"
-				disabled={screen.busy || screen.monthIndex >= screen.months.length - 1}
+				aria-label={screen.nextMonth ? `Next month, ${screen.nextMonth.full}` : 'Next month'}
+				disabled={screen.busy || screen.nextMonth === null}
 				onclick={() => {
 					void screen.goMonth(1);
 				}}
 			>
-				›
+				{#if screen.nextMonth}<span>{screen.nextMonth.short}</span>{/if}<span aria-hidden="true">
+					›
+				</span>
 			</button>
 			<div class="filter">
 				<button
@@ -182,7 +188,7 @@
 					disabled={screen.busy || !canGoBack(screen.history)}
 					onclick={() => goHistory(-1)}
 				>
-					<span aria-hidden="true">‹</span> Back
+					<span aria-hidden="true">‹</span> Previous payment
 				</button>
 				<button
 					type="button"
@@ -190,7 +196,7 @@
 					disabled={screen.busy || !canGoForward(screen.history)}
 					onclick={() => goHistory(1)}
 				>
-					Forward <span aria-hidden="true">›</span>
+					Next payment <span aria-hidden="true">›</span>
 				</button>
 			</nav>
 		{/if}
@@ -305,9 +311,18 @@
 	}
 
 	.arrow {
-		width: 32px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		min-width: 32px;
 		height: 32px;
-		padding: 0;
+		padding: 0 8px;
+		font-size: 13px;
+		white-space: nowrap;
+	}
+
+	.arrow [aria-hidden='true'] {
 		font-size: 16px;
 	}
 

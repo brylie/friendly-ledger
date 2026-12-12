@@ -9,7 +9,7 @@ import { countTodo } from '#lib/db/categorize.ts';
 import { prepareImport, saveImport } from '#lib/db/import.ts';
 import { createTestSql, type TestSql } from '#lib/db/test-sql.ts';
 import { todo } from '#lib/todo.svelte.ts';
-import { CategorizeScreen } from './categorize.svelte.ts';
+import { CategorizeScreen, monthButton } from './categorize.svelte.ts';
 
 const FIXTURE = path.resolve(import.meta.dirname, '../../../tests/fixtures/paypal-statement.csv');
 
@@ -139,5 +139,18 @@ describe('CategorizeScreen', () => {
 		expect(screen.saved).toBeNull();
 		expect(screen.busy).toBe(false);
 		expect(runs).toBe(1);
+	});
+});
+
+describe('monthButton', () => {
+	it('names the month a month button goes to, with the year only when it changes', () => {
+		expect(monthButton({ year: 2026, month: 9 }, 2026)).toEqual({
+			short: 'Sep',
+			full: 'September 2026'
+		});
+		expect(monthButton({ year: 2027, month: 1 }, 2026)).toEqual({
+			short: 'Jan 2027',
+			full: 'January 2027'
+		});
 	});
 });

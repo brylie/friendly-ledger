@@ -44,6 +44,22 @@ export const filters: { value: Filter; label: string }[] = [
 export const key = (month: Pick<MonthSummary, 'year' | 'month'>) =>
 	`${month.year}-${String(month.month).padStart(2, '0')}`;
 
+/**
+ * What a month button says about the month it goes to: "Sep", or "Jan 2027" when the year is
+ * not the year shown, and "September 2026" for a screen reader.
+ */
+export function monthButton(
+	target: Pick<MonthSummary, 'year' | 'month'>,
+	shownYear: number
+): { short: string; full: string } {
+	const name = monthName(key(target));
+	const short = name.slice(0, 3);
+	return {
+		short: target.year === shownYear ? short : `${short} ${target.year}`,
+		full: `${name} ${target.year}`
+	};
+}
+
 function matches(payment: PaymentView, wanted: Filter): boolean {
 	if (wanted === 'all') return true;
 	if (wanted === 'todo')
@@ -92,12 +108,23 @@ export class CategorizeScreen {
 	month = $derived(this.months.find((entry) => key(entry) === this.monthKey) ?? null);
 	monthLabel = $derived(this.month ? `${monthName(this.monthKey)} ${this.month.year}` : '');
 	monthIndex = $derived(this.months.findIndex((entry) => key(entry) === this.monthKey));
+	/** The months the arrows go to, or null at either end. */
+	previousMonth = $derived(this.neighbour(-1));
+	nextMonth = $derived(this.neighbour(1));
 	/** The share of the month's payments that are done, from 0 to 100. */
 	progress = $derived(
 		this.month && this.month.total > 0
 			? Math.round(((this.month.total - this.month.todo) * 100) / this.month.total)
 			: 0
 	);
+
+	private neighbour(step: -1 | 1): { short: string; full: string } | null {
+		const target = this.months[this.monthIndex + step];
+		return this.monthIndex < 0 || !target || !this.month
+			? null
+			: monthButton(target, this.month.year);
+	}
+
 	/** The next open month with payments to do, for a month that is finished. */
 	monthWithWork = $derived(
 		this.months.find((entry) => !entry.closed && entry.todo > 0 && key(entry) !== this.monthKey) ??

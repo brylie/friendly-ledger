@@ -409,7 +409,7 @@ An "Until answered" line is a placeholder, not a decision. Do not build more on 
 21. Answered 11 December 2026: "Deposit on bank statement" is a field she types from the bank statement, so the app can compare it with the checks. The note came from taking it for a total the app works out. A "?" beside the field now explains it (`docs/screens/checks.md`). Later the same day the field became optional (decision D63): a deposit without it is saved and not compared.
 22. From the same check-in: payments out (negative amounts) are to be categorized too. They never appear on letters. Answered 12 December 2026: the codes arrived, and payments out are built (4.1, decision D78, issue #14). Which Description values they carry is still question 13.
 23. Answered 12 December 2026, on the product owner's behalf, for review (decision D79): "Export the year" on Year-end letters saves every categorized payment of a tax year, PayPal and checks, money in and out, as one `.xlsx` file, one row per split line. Columns: date, source, name, account, class, amount, fee, check number. The coded PayPal sheet (4.2) stays as it is. Tracked in issue #15.
-24. From the same check-in: on Categorize she wants to go back to payments she categorized or skipped, to compare or correct them. Built as "‹ Back" and "Forward ›" over the payments seen (`docs/screens/categorize.md`). To confirm with the editor.
+24. From the same check-in: on Categorize she wants to go back to payments she categorized or skipped, to compare or correct them. Built as "‹ Previous payment" and "Next payment ›" over the payments seen (`docs/screens/categorize.md`). To confirm with the editor.
 
 ### MVP boundary
 

@@ -530,7 +530,7 @@
 			</button>
 		{/if}
 		<button type="button" class="button secondary" disabled={busy} onclick={onskip}>
-			{isTodo ? 'Skip' : 'Next'}
+			{isTodo ? 'Skip' : 'Continue'}
 		</button>
 		<span class="muted small">⌘↩ confirms</span>
 		{#if readOnly === null && isTodo && payment.source !== 'check'}
