@@ -1,6 +1,6 @@
 [package]
 name = "friendly-ledger"
-version = "0.1.1"
+version = "0.2.0"
 description = "Local-first income coding and year-end donation letters for small nonprofits"
 authors = ["Western Friend"]
 license = "Apache-2.0"
