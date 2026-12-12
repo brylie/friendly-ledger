@@ -9,9 +9,12 @@
 # The same text goes into the GitHub release and into latest.json, which the
 # editor sees in the app's update message (D77).
 #
-# The tag must already be pushed, on a commit in origin/main. The build runs in
-# a clean worktree of that tag, outside this checkout, with its own Cargo build
-# folder. Nothing is uploaded until every check passes and you answer "y".
+# The script makes the tag. With no such tag on GitHub, it builds the latest
+# commit of origin/main, and only after every check passes and you answer "y"
+# does it tag that commit, push the tag and upload. A tag already on GitHub (for
+# a run that stopped after pushing it) must be on a commit in origin/main, and
+# that commit is built. The build runs in a clean worktree outside this
+# checkout, with its own Cargo build folder.
 #
 # Signing and notarization settings come from the environment, or from
 # release.env in the certificates folder (default: ../friendly-ledger-certs,
@@ -77,11 +80,25 @@ say "Checking the tag $tag"
 origin_url="$(git -C "$repo" remote get-url origin)"
 [[ "$origin_url" =~ ^(git@github\.com:|ssh://git@github\.com/|https://github\.com/)WesternFriend/friendly-ledger(\.git)?$ ]] ||
 	fail "origin is $origin_url, not github.com/WesternFriend/friendly-ledger."
-git -C "$repo" fetch --quiet origin main "refs/tags/$tag:refs/tags/$tag" ||
-	fail "the tag $tag is not on GitHub. Push it first."
-commit="$(git -C "$repo" rev-parse "$tag^{commit}")"
-git -C "$repo" merge-base --is-ancestor "$commit" origin/main ||
-	fail "$tag is not on a commit in origin/main."
+git -C "$repo" fetch --quiet origin main || fail "could not fetch main from GitHub."
+remote_tag="$(git -C "$repo" ls-remote --tags origin "refs/tags/$tag")" ||
+	fail "could not read the tags on GitHub."
+if [[ -n "$remote_tag" ]]; then
+	# A run that pushed the tag and then stopped: build that tag again.
+	git -C "$repo" fetch --quiet origin "refs/tags/$tag:refs/tags/$tag" ||
+		fail "the tag $tag on this Mac is not the one on GitHub. Delete it here with: git tag -d $tag"
+	commit="$(git -C "$repo" rev-parse "$tag^{commit}")"
+	git -C "$repo" merge-base --is-ancestor "$commit" origin/main ||
+		fail "$tag is not on a commit in origin/main."
+	new_tag=""
+	say "The tag $tag is on GitHub already, on $(git -C "$repo" log -1 --format='%h %s' "$commit")."
+else
+	git -C "$repo" rev-parse --quiet --verify "refs/tags/$tag" >/dev/null &&
+		fail "the tag $tag is on this Mac but not on GitHub. Delete it with: git tag -d $tag. The script makes the tag itself."
+	commit="$(git -C "$repo" rev-parse "origin/main^{commit}")"
+	new_tag="yes"
+	say "No tag $tag on GitHub yet. The script builds the latest commit of main, $(git -C "$repo" log -1 --format='%h %s' "$commit"), and tags it only after every check passes."
+fi
 if mise exec -- gh release view "$tag" --repo WesternFriend/friendly-ledger >/dev/null 2>&1; then
 	fail "a GitHub release for $tag already exists. Check it on GitHub first."
 fi
@@ -100,8 +117,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-say "Making a clean worktree of $tag"
-git -C "$repo" worktree add --quiet --detach "$work/src" "$tag"
+say "Making a clean worktree of $tag (${commit:0:7})"
+git -C "$repo" worktree add --quiet --detach "$work/src" "$commit"
 cd "$work/src"
 export MISE_TRUSTED_CONFIG_PATHS="$work/src"
 export CARGO_TARGET_DIR="$work/target"
@@ -208,9 +225,21 @@ cat "$dmg.sha256"
 
 prerelease=""
 [[ "$version" == *-* ]] && prerelease="--prerelease"
-printf '\nUpload to a DRAFT release for %s on GitHub? [y/N] ' "$tag"
+if [[ -n "$new_tag" ]]; then
+	printf '\nTag %s as %s, push the tag, and upload to a DRAFT release on GitHub? [y/N] ' "${commit:0:7}" "$tag"
+else
+	printf '\nUpload to a DRAFT release for %s on GitHub? [y/N] ' "$tag"
+fi
 read -r answer
 [[ "$answer" == "y" ]] || fail "not uploaded. Nothing was changed on GitHub."
+if [[ -n "$new_tag" ]]; then
+	say "Tagging ${commit:0:7} as $tag and pushing the tag"
+	git -C "$repo" tag -a "$tag" "$commit" -m "Friendly Ledger $tag"
+	if ! git -C "$repo" push --quiet origin "refs/tags/$tag"; then
+		git -C "$repo" tag -d "$tag" >/dev/null
+		fail "could not push the tag $tag. Nothing was uploaded, and the tag was removed from this Mac."
+	fi
+fi
 # shellcheck disable=SC2086 # Empty when not a pre-release.
 mise exec -- gh release create "$tag" --repo WesternFriend/friendly-ledger --draft $prerelease \
 	--verify-tag --title "Friendly Ledger $tag" --notes-file "$notes" \
