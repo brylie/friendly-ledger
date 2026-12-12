@@ -1,28 +1,13 @@
+<!-- Close a month: totals, the export preview, export and close (docs/screens/close-month.md). -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import {
-		closeMonth,
-		loadClose,
-		MonthNotReady,
-		reopenMonth,
-		type CloseView
-	} from '#lib/db/close.ts';
-	import { loadHome } from '#lib/db/home.ts';
 	import { appSql } from '#lib/db/sql.ts';
 	import { notIncomeLine } from '#lib/domain/close-month.ts';
-	import { previewRow, SHEET_COLUMNS, sheetData } from '#lib/domain/coded-sheet.ts';
-	import { currentMonth, nameOfMonth } from '#lib/domain/home.ts';
+	import { previewRow, SHEET_COLUMNS } from '#lib/domain/coded-sheet.ts';
 	import { formatCents } from '#lib/domain/money.ts';
-	import { writeXlsx } from '#lib/domain/xlsx.ts';
 	import { saveExport } from '#lib/save-export.ts';
-	import { refreshTodo } from '#lib/todo.svelte.ts';
-
-	let view = $state.raw<CloseView | null>(null);
-	let failed = $state(false);
-	let busy = $state(false);
-	/** The message after the last action. */
-	let message = $state<{ text: string; kind: 'ok' | 'error' } | null>(null);
+	import { CloseScreen } from '#lib/screens/close.svelte.ts';
 
 	function today(): string {
 		const now = new Date();
@@ -30,162 +15,79 @@
 		return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 	}
 
-	/** "2026-11" in the address, or the month Home is working on. */
-	async function targetMonth(param: string | null): Promise<{ year: number; month: number }> {
-		const match = /^(\d{4})-(\d{2})$/.exec(param ?? '');
-		if (match) return { year: Number(match[1]), month: Number(match[2]) };
-		const now = today();
-		const home = await loadHome(appSql, now);
-		const working = currentMonth(home.months);
-		return working
-			? { year: home.year, month: working.month }
-			: { year: Number(now.slice(0, 4)), month: Number(now.slice(5, 7)) };
-	}
-
-	async function load(param: string | null): Promise<void> {
-		try {
-			const { year, month } = await targetMonth(param);
-			view = await loadClose(appSql, year, month);
-		} catch {
-			failed = true;
-		}
-	}
-
+	const screen = new CloseScreen(appSql, today);
 	const monthParam = $derived(page.url.searchParams.get('month'));
 
 	// Load again when the address names another month.
 	$effect(() => {
-		message = null;
-		void load(monthParam);
-	});
-
-	const name = $derived(view ? nameOfMonth(view.month) : '');
-
-	const line = $derived.by(() => {
-		if (!view) return '';
-		if (view.closed) {
-			return 'This month is closed and sent to the bookkeeper. Reopen it to change a payment.';
-		}
-		if (view.toCategorize > 0) {
-			return 'Categorize these payments first. Then you can export the sheet and close.';
-		}
-		return 'All payments are categorized. Export the PayPal sheet, then close the month.';
+		void screen.load(monthParam);
 	});
 
 	/** The reason with the screen that fixes it. */
 	const reasons = $derived(
-		(view?.reasons ?? []).map((text) => ({
+		(screen.view?.reasons ?? []).map((text) => ({
 			text,
 			href: resolve('/categorize'),
 			link: 'Categorize payments'
 		}))
 	);
-
-	const canExport = $derived(view !== null && view.toCategorize === 0 && view.rows.length > 0);
-
-	async function act(change: () => Promise<void>, done: string, failure: string): Promise<void> {
-		if (!view) return;
-		const { year, month } = view;
-		busy = true;
-		message = null;
-		try {
-			await change();
-			message = { text: done, kind: 'ok' };
-		} catch (problem) {
-			if (!(problem instanceof MonthNotReady)) message = { text: failure, kind: 'error' };
-		}
-		view = await loadClose(appSql, year, month).catch(() => view);
-		void refreshTodo();
-		busy = false;
-	}
-
-	function close(): Promise<void> {
-		if (!view) return Promise.resolve();
-		const { year, month } = view;
-		return act(
-			() => closeMonth(appSql, year, month),
-			`${name} is closed. Its payments are locked, so the letters and the export stay in step.`,
-			'The month could not be closed. Nothing was changed.'
-		);
-	}
-
-	function reopen(): Promise<void> {
-		if (!view) return Promise.resolve();
-		const { year, month } = view;
-		return act(
-			() => reopenMonth(appSql, year, month),
-			`${name} is open again. Export the sheet again after you change a payment.`,
-			'The month could not be reopened. Nothing was changed.'
-		);
-	}
-
-	async function exportSheet(): Promise<void> {
-		if (!view) return;
-		busy = true;
-		message = null;
-		try {
-			const bytes = writeXlsx(sheetData(view.title, view.rows));
-			const saved = await saveExport(`${view.title}.xlsx`, bytes);
-			if (saved !== null) message = { text: `Saved ${saved}.`, kind: 'ok' };
-		} catch {
-			message = {
-				text: 'The file could not be saved. Choose another folder and try again.',
-				kind: 'error'
-			};
-		}
-		busy = false;
-	}
 </script>
 
-{#if failed}
+{#if screen.failed}
 	<h1>Close month</h1>
 	<p class="notice error" role="alert">
 		The database could not be read. Close the app and open it again.
 	</p>
-{:else if !view}
+{:else if !screen.view}
 	<h1>Close month</h1>
 	<p class="muted">Loading…</p>
-{:else if view.payments === 0}
+{:else if screen.view.payments === 0}
 	<a class="back" href={resolve('/')}>‹ Home</a>
-	<h1>Close {view.label}</h1>
-	<p class="muted">{view.label} has no payments yet.</p>
+	<h1>Close {screen.view.label}</h1>
+	<p class="muted">{screen.view.label} has no payments yet.</p>
 {:else}
+	{@const view = screen.view}
 	<header class="top">
 		<div>
 			<a class="back" href={resolve('/')}>‹ Home</a>
 			<h1>Close {view.label}</h1>
-			<p class="muted">{line}</p>
+			<p class="muted">{screen.line}</p>
 		</div>
 		<div class="actions">
 			<button
 				type="button"
 				class="button secondary"
-				disabled={busy || !canExport}
-				onclick={exportSheet}
+				disabled={screen.busy || !screen.canExport}
+				onclick={() => void screen.exportSheet(saveExport)}
 			>
 				Export .xlsx
 			</button>
 			{#if view.closed}
-				<button type="button" class="button" disabled={busy} onclick={reopen}>
-					Reopen {name}
+				<button
+					type="button"
+					class="button"
+					disabled={screen.busy}
+					onclick={() => void screen.reopen()}
+				>
+					Reopen {screen.name}
 				</button>
 			{:else}
 				<button
 					type="button"
 					class="button"
-					disabled={busy || reasons.length > 0}
+					disabled={screen.busy || reasons.length > 0}
 					aria-describedby={reasons.length > 0 ? 'close-reasons' : undefined}
-					onclick={close}
+					onclick={() => void screen.close()}
 				>
-					Close {name}
+					Close {screen.name}
 				</button>
 			{/if}
 		</div>
 	</header>
 
 	<div role="status">
-		{#if message}
-			<p class={['notice', message.kind]}>{message.text}</p>
+		{#if screen.message}
+			<p class={['notice', screen.message.kind]}>{screen.message.text}</p>
 		{/if}
 		{#if reasons.length > 0}
 			<ul id="close-reasons" class="reasons">
@@ -201,14 +103,14 @@
 
 	{#if !view.closed && view.deposits === 0}
 		<p class="notice">
-			No deposits are recorded for {name}. If checks came in, record them before closing.
+			No deposits are recorded for {screen.name}. If checks came in, record them before closing.
 			<a class="after-text" href={resolve('/checks')}>Record checks</a>
 		</p>
 	{/if}
 
 	<div class="panels">
 		<section class="card totals" aria-labelledby="totals-heading">
-			<h2 id="totals-heading">{name} totals</h2>
+			<h2 id="totals-heading">{screen.name} totals</h2>
 			<dl>
 				{#each view.totals.accounts as total (total.accountCode)}
 					<div>
