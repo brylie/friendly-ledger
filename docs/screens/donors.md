@@ -8,7 +8,7 @@ Route: `/donors`. Sidebar label: "Donors".
 
 Design: none yet. `SPEC.md` 7 lists the screen as "Not designed yet". There is no artboard.
 
-Where it stands: Built (#23). Merging built (#24). No artboard yet.
+Where it stands: Built (#23). Merging built (#24), checked in a debug build. No artboard yet.
 
 ## Purpose
 
@@ -82,10 +82,10 @@ The merge line above the list:
 
 Under the columns, two choices:
 
-| Choice            | Options                                                | Selected first                                                              |
-| ----------------- | ------------------------------------------------------ | --------------------------------------------------------------------------- |
-| Name and greeting | The name of each donor, with its greeting              | The first donor                                                             |
-| Address           | The address of each donor on one line, or "No address" | The donor that has an address. When both or neither have one, the first one |
+| Choice            | Options                                                   | Selected first                                                              |
+| ----------------- | --------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Name and greeting | The name of each donor, with its greeting and first email | The first donor                                                             |
+| Address           | The address of each donor on one line, or "No address"    | The donor that has an address. When both or neither have one, the first one |
 
 Under the choices: "All emails and payments go to the donor whose name you keep. The other donor is no longer listed. You can undo this right after."
 

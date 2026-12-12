@@ -73,9 +73,12 @@
 				{#each screen.pair as donor (donor.id)}
 					<label>
 						<input type="radio" name="keep-name" value={donor.id} bind:group={screen.keepName} />
-						{donor.fields.name}{donor.fields.greeting === ''
-							? ''
-							: ` (greeting: ${donor.fields.greeting})`}
+						<span>
+							{donor.fields.name}{donor.fields.greeting === ''
+								? ''
+								: ` (greeting: ${donor.fields.greeting})`}
+							{#if donor.emails[0]}<span class="muted">· {donor.emails[0]}</span>{/if}
+						</span>
 					</label>
 				{/each}
 			</fieldset>
