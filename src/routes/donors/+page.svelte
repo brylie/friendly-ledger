@@ -62,6 +62,11 @@
 					{/if}
 				</p>
 			{/if}
+			{#if screen.stale}
+				<p class="notice warn">
+					The list could not be loaded again. Open Donors again to see the changes.
+				</p>
+			{/if}
 		</div>
 
 		{#if screen.ticked.length > 0}

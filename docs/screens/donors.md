@@ -76,16 +76,16 @@ The merge line above the list:
 
 - The name, and under it the greeting, or "No greeting".
 - The emails, one per line, or "No email".
-- The address on as many lines as it has, or "No address".
+- Every address field that is filled in, on as many lines as it has, or "No address" when all are empty. A city with no first address line is shown too, because the merge copies all address fields.
 - "12 payments" and "2026 contributions: $250.00" (the same year and total as the list).
 - Sent letters, one per line: "Letter for 2026 sent on Jan 12, 2027". Nothing when there is none.
 
 Under the columns, two choices:
 
-| Choice            | Options                                                   | Selected first                                                              |
-| ----------------- | --------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Name and greeting | The name of each donor, with its greeting and first email | The first donor                                                             |
-| Address           | The address of each donor on one line, or "No address"    | The donor that has an address. When both or neither have one, the first one |
+| Choice            | Options                                                   | Selected first                                                                     |
+| ----------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Name and greeting | The name of each donor, with its greeting and first email | The first donor                                                                    |
+| Address           | The address of each donor on one line, or "No address"    | The donor that has any address field. When both or neither have one, the first one |
 
 Under the choices: "All emails and payments go to the donor whose name you keep. The other donor is no longer listed. You can undo this right after."
 
@@ -114,7 +114,9 @@ Saved: the dialog closes, the ticks are cleared, the list reloads, and a message
 
 Undo is offered for the last merge, while the editor stays on the Donors screen (`SPEC.md` 2: the last action has an "Undo" message, there is no undo history).
 
-- Undo failed: "The merge could not be undone. Nothing was changed."
+- Undo failed: "The merge could not be undone. Nothing was changed." "Undo" stays, so the editor can try again.
+- The donors changed after the merge, for example one was merged again: "This merge cannot be undone any more." "Undo" goes away.
+- The merge or the undo was saved, but the list did not load again: the message stays, with "Undo" after a merge, and under it "The list could not be loaded again. Open Donors again to see the changes." It never says "Nothing was changed."
 
 ### When the donors cannot be merged
 

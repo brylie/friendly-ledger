@@ -150,14 +150,16 @@ function pick(row: DonorUndoRow): DonorUndoRow {
 	return copy;
 }
 
-/** Takes a merge back exactly, from the record `mergeDonors` returned. */
-export async function undoMerge(sql: Sql, undo: MergeUndo): Promise<void> {
+/**
+ * Takes a merge back exactly, from the record `mergeDonors` returned. False, with nothing
+ * changed, when the record no longer fits: the merged donor is gone or points elsewhere.
+ */
+export async function undoMerge(sql: Sql, undo: MergeUndo): Promise<boolean> {
 	const [merged] = await sql.select<{ merged_into_id: number | null }>(
 		'SELECT merged_into_id FROM donors WHERE id = ?',
 		[undo.mergedId]
 	);
-	if (merged?.merged_into_id !== undo.keptId)
-		throw new Error('This merge cannot be undone any more.');
+	if (merged?.merged_into_id !== undo.keptId) return false;
 	const back = (table: string, key: string) => (row: [number | string, string]) => ({
 		sql: `UPDATE ${table} SET donor_id = ?, updated_at = ? WHERE ${key} = ?`,
 		params: [undo.mergedId, row[1], row[0]]
@@ -172,4 +174,5 @@ export async function undoMerge(sql: Sql, undo: MergeUndo): Promise<void> {
 			params: [...DONOR_UNDO_COLUMNS.map((column) => row[column]), row.id]
 		}))
 	]);
+	return true;
 }

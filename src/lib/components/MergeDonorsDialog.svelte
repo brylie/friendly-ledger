@@ -45,7 +45,7 @@
 						</ul>
 					{/if}
 					<h4>Address</h4>
-					{#if donor.fields.addressLine1 === ''}
+					{#if addressLines(donor).length === 0}
 						<p class="muted">No address</p>
 					{:else}
 						<p>

@@ -3,6 +3,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadDonorList } from './donors.ts';
+import { answerPossibleMatch } from './categorize.ts';
 import { prepareImport, undoImport } from './import.ts';
 import { loadLetters } from './letters.ts';
 import { mergeDonors, undoMerge } from './merge.ts';
@@ -225,9 +226,9 @@ describe('undoMerge', () => {
 	it('refuses an undo that no longer fits, and changes nothing', async () => {
 		const { kept, other } = setup();
 		const undo = await mergeDonors(sql, kept, other, kept);
-		await undoMerge(sql, undo);
+		expect(await undoMerge(sql, undo)).toBe(true);
 		const before = snapshot();
-		await expect(undoMerge(sql, undo)).rejects.toThrow('cannot be undone');
+		expect(await undoMerge(sql, undo)).toBe(false);
 		expect(snapshot()).toBe(before);
 	});
 });
@@ -245,5 +246,19 @@ describe('undoImport after a merge', () => {
 		await mergeDonors(sql, kept, other, kept);
 		await undoImport(sql, batch);
 		expect(sql.all('SELECT id FROM donors WHERE id = ?', [kept])).toEqual([{ id: kept }]);
+	});
+});
+
+describe('"Same person" on Categorize after a merge', () => {
+	it('moves a donor merged into the removed donor to the existing one', async () => {
+		const { kept, other, third } = setup();
+		// Merging "third" away keeps "other", which "third" was a possible match of; then the
+		// editor answers "Same person" for "other", which removes it.
+		await mergeDonors(sql, other, third, other);
+		sql.run('UPDATE donors SET possible_match_donor_id = ? WHERE id = ?', [kept, other]);
+		await answerPossibleMatch(sql, other, true);
+		expect(sql.all('SELECT merged_into_id FROM donors WHERE id = ?', [third])).toEqual([
+			{ merged_into_id: kept }
+		]);
 	});
 });

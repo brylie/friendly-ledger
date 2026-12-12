@@ -11,15 +11,17 @@ import { listTaxYears, startYear } from '#lib/db/letters.ts';
 import { mergeDonors, undoMerge, type MergeUndo } from '#lib/db/merge.ts';
 import type { Sql } from '#lib/db/sql.ts';
 
-/** The address as lines, empty when it has no first line (the letter's rule). */
+/**
+ * Every address field that is filled in, as lines. Unlike the letter, a city with no first line
+ * still shows: the merge copies all address fields, so the editor must see them all.
+ */
 export function addressLines(donor: DonorView): string[] {
 	const { addressLine1, addressLine2, city, state, postalCode, country } = donor.fields;
-	if (addressLine1 === '') return [];
 	const place = [city, [state, postalCode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 	return [addressLine1, addressLine2, place, country].filter(Boolean);
 }
 
-/** The address on one line, or "No address". */
+/** The address on one line, or "No address" when every field is empty. */
 export function addressLine(donor: DonorView): string {
 	return addressLines(donor).join(', ') || 'No address';
 }
@@ -45,6 +47,8 @@ export class DonorsScreen {
 	mergeError = $state('');
 	/** The message after a merge or an undo, with the record "Undo" needs while it is offered. */
 	saved = $state<{ text: string; undo: MergeUndo | null } | null>(null);
+	/** True when a merge or undo was saved but the list did not load again after it. */
+	stale = $state(false);
 	error = $state('');
 
 	shown = $derived(this.donors === null ? [] : searchDonors(this.donors, this.search));
@@ -80,6 +84,16 @@ export class DonorsScreen {
 		}
 	}
 
+	/** Loads the list again after a saved change. A failure keeps the message: the change is saved. */
+	private async reload() {
+		try {
+			this.donors = await loadDonorList(this.sql, this.year);
+			this.stale = false;
+		} catch {
+			this.stale = true;
+		}
+	}
+
 	toggle(id: number) {
 		if (this.ticked.includes(id)) this.ticked = this.ticked.filter((entry) => entry !== id);
 		else if (this.ticked.length < 2) this.ticked = [...this.ticked, id];
@@ -108,7 +122,7 @@ export class DonorsScreen {
 			}
 			this.pair = [first, second];
 			this.keepName = first.id;
-			const hasAddress = (donor: DonorView) => donor.fields.addressLine1 !== '';
+			const hasAddress = (donor: DonorView) => addressLines(donor).length > 0;
 			this.keepAddress = !hasAddress(first) && hasAddress(second) ? second.id : first.id;
 			this.mergeError = '';
 			return true;
@@ -136,7 +150,7 @@ export class DonorsScreen {
 			};
 			this.pair = null;
 			this.ticked = [];
-			await this.load();
+			await this.reload();
 			return true;
 		} catch {
 			this.mergeError = 'The donors could not be merged. Nothing was changed.';
@@ -152,11 +166,15 @@ export class DonorsScreen {
 		this.busy = true;
 		this.error = '';
 		try {
-			await undoMerge(this.sql, undo);
-			this.saved = { text: 'The merge was undone.', undo: null };
-			await this.load();
+			if (await undoMerge(this.sql, undo)) {
+				this.saved = { text: 'The merge was undone.', undo: null };
+				await this.reload();
+			} else {
+				this.saved = null;
+				this.error = 'This merge cannot be undone any more.';
+			}
 		} catch {
-			this.saved = null;
+			// Nothing was saved, so "Undo" stays for another try.
 			this.error = 'The merge could not be undone. Nothing was changed.';
 		} finally {
 			this.busy = false;

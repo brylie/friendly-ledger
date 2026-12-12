@@ -3,7 +3,8 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTestSql, type TestSql } from '#lib/db/test-sql.ts';
-import { DonorsScreen } from './donors.svelte.ts';
+import type { DonorView } from '#lib/db/donors.ts';
+import { addressLine, DonorsScreen } from './donors.svelte.ts';
 
 let sql: TestSql;
 let screen: DonorsScreen;
@@ -91,5 +92,68 @@ describe('DonorsScreen merge', () => {
 			'Robin Placeholder has a sent letter. A sent letter keeps the donor it was sent to, so these donors cannot be merged.'
 		);
 		expect(await screen.merge()).toBe(false);
+	});
+
+	it('keeps "Undo" when the undo fails, so the editor can try again', async () => {
+		screen.toggle(robin);
+		screen.toggle(placeholder);
+		await screen.compare();
+		await screen.merge();
+		const transaction = sql.transaction.bind(sql);
+		sql.transaction = () => Promise.reject(new Error('disk busy'));
+		await screen.undo();
+		expect(screen.error).toBe('The merge could not be undone. Nothing was changed.');
+		expect(screen.saved?.undo).not.toBeNull();
+		sql.transaction = transaction;
+		await screen.undo();
+		expect(screen.saved?.text).toBe('The merge was undone.');
+	});
+
+	it('says when a merge can no longer be undone', async () => {
+		screen.toggle(robin);
+		screen.toggle(placeholder);
+		await screen.compare();
+		await screen.merge();
+		sql.run('UPDATE donors SET merged_into_id = NULL WHERE id = ?', [robin]);
+		await screen.undo();
+		expect(screen.error).toBe('This merge cannot be undone any more.');
+		expect(screen.saved).toBeNull();
+	});
+
+	it('keeps the message and "Undo" when the list does not load after a merge', async () => {
+		screen.toggle(robin);
+		screen.toggle(placeholder);
+		await screen.compare();
+		const select = sql.select.bind(sql);
+		const transaction = sql.transaction.bind(sql);
+		sql.transaction = async (statements) => {
+			await transaction(statements);
+			sql.select = () => Promise.reject(new Error('disk busy'));
+		};
+		expect(await screen.merge()).toBe(true);
+		expect(screen.stale).toBe(true);
+		expect(screen.failed).toBe(false);
+		expect(screen.saved?.undo).not.toBeNull();
+		sql.select = select;
+		sql.transaction = transaction;
+	});
+});
+
+describe('addressLine', () => {
+	it('shows a city with no first address line, because the merge copies it', () => {
+		const fields = {
+			name: 'Robin Placeholder',
+			greeting: '',
+			addressLine1: '',
+			addressLine2: '',
+			city: 'Springfield',
+			state: 'OR',
+			postalCode: '97000',
+			country: ''
+		};
+		expect(addressLine({ fields } as DonorView)).toBe('Springfield, OR 97000');
+		expect(
+			addressLine({ fields: { ...fields, city: '', state: '', postalCode: '' } } as DonorView)
+		).toBe('No address');
 	});
 });

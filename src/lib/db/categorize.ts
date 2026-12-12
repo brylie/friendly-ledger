@@ -700,6 +700,11 @@ export async function answerPossibleMatch(
 			sql: 'UPDATE donors SET possible_match_donor_id = ? WHERE possible_match_donor_id = ?',
 			params: [existing, donorId]
 		},
+		{
+			// A donor merged into this one on the Donors screen (D84) now counts as the existing donor.
+			sql: 'UPDATE donors SET merged_into_id = ? WHERE merged_into_id = ?',
+			params: [existing, donorId]
+		},
 		{ sql: 'DELETE FROM donors WHERE id = ?', params: [donorId] }
 	]);
 }
