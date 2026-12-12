@@ -8,7 +8,7 @@ Route: `/import`. Sidebar label: "Import".
 
 Design: artboard `Import` ("Import PayPal: preview before saving"). Compared on 3 December 2026: in step with this page. The app is in step too.
 
-Where it stands: Undo is refused for an import with a payment in a sent letter (D76, 12 December 2026): spec page and app in step, the artboard does not show this state. Payments out (D78, 12 December 2026) replace the notice "Not imported, please check": spec page and app in step, artboard behind. Undo in the table is a button set apart from the row, and its question opens on "Cancel" (#57, 12 December 2026): spec page and app in step, artboard behind. Otherwise artboard, spec page and app in step.
+Where it stands: Undo is refused for an import with a payment in a sent letter (D76, 12 December 2026): spec page and app in step, the artboard does not show this state. Payments out (D78, 12 December 2026) replace the notice "Not imported, please check": spec page and app in step, artboard behind. Undo in the table is a button set apart from the row, and its question opens on "Cancel" (#57, 12 December 2026): spec page and app in step, artboard behind. The message when the earlier imports cannot be read (12 December 2026): spec page and app in step, the artboard does not show this state. Otherwise artboard, spec page and app in step.
 
 ## Purpose
 
@@ -24,6 +24,7 @@ The screen is one flow with four steps, shown as a row at the top: **1. Choose f
 - Under the button, every time: "Use the file as downloaded from PayPal. Opening and saving it in Excel can change it." She can open any month's file in Excel before she imports it, so the line does not go away after the first import.
 - Below it: the earlier imports (see "Earlier imports").
 - Empty state, when nothing was ever imported: "No imports yet. Download the month's report from PayPal, then choose the file here."
+- When the earlier imports cannot be read, the list says so instead: "The list of imports could not be read. Open Import again to try again."
 
 ### 2. Check columns
 

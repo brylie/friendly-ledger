@@ -17,6 +17,7 @@ import type { Sql } from '#lib/db/sql.ts';
 import type { Appearance } from '#lib/domain/appearance.ts';
 import { restoreMessage, type FolderStatus } from '#lib/domain/backups.ts';
 import { checkFailedLine, newestLine } from '#lib/domain/updates.ts';
+import { NOT_SHOWN } from '#lib/screens/not-shown.ts';
 
 export type Section = 'organization' | 'letters' | 'accounts';
 
@@ -122,21 +123,24 @@ export class SettingsScreen {
 
 	/** Runs one change and says in its section what happened. */
 	private async save(section: Section, action: () => Promise<void>): Promise<boolean> {
+		let status: { ok: boolean; text: string } = { ok: true, text: 'Saved.' };
 		try {
 			await action();
-			this.view = await loadSettingsView(this.sql);
-			this.status = { section, ok: true, text: 'Saved.' };
-			return true;
 		} catch (error) {
-			if (error instanceof SavedNotApplied) {
-				this.view = await loadSettingsView(this.sql);
-				this.status = { section, ok: false, text: error.message };
-				return true;
+			if (!(error instanceof SavedNotApplied)) {
+				const why = error instanceof Refused ? error.message : 'The change could not be saved.';
+				this.status = { section, ok: false, text: `${why} Nothing was changed.` };
+				return false;
 			}
-			const why = error instanceof Refused ? error.message : 'The change could not be saved.';
-			this.status = { section, ok: false, text: `${why} Nothing was changed.` };
-			return false;
+			status = { ok: false, text: error.message };
 		}
+		try {
+			this.view = await loadSettingsView(this.sql);
+			this.status = { section, ...status };
+		} catch {
+			this.status = { section, ok: false, text: `${status.text} ${NOT_SHOWN}` };
+		}
+		return true;
 	}
 
 	/** Saves the value of a field. A value that is refused goes back to what it was. */

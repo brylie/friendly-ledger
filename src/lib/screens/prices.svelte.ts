@@ -20,6 +20,7 @@ import {
 	statesValue,
 	type PricePart
 } from '#lib/domain/prices.ts';
+import { NOT_SHOWN } from '#lib/screens/not-shown.ts';
 
 /** A text field. Its value goes back to what it was when a change is refused. */
 export interface Field {
@@ -89,21 +90,25 @@ export class PricesScreen {
 	) {
 		if (!this.list || field.value.trim() === before) return;
 		const { planId } = row;
+		let saved: { ok: boolean; text: string };
 		try {
-			const text = await action(field.value);
-			this.list = await loadPriceList(this.sql, this.list.date);
-			this.saved = { planId, ok: true, text };
+			saved = { ok: true, text: await action(field.value) };
 		} catch (error) {
-			if (error instanceof SavedNotApplied) {
-				this.list = await loadPriceList(this.sql, this.list.date);
-				this.saved = { planId, ok: false, text: error.message };
+			if (!(error instanceof SavedNotApplied)) {
+				field.value = before;
+				const why = error instanceof Refused ? error.message : 'The change could not be saved.';
+				// Show the field for the letter, so she can fill it in and try again.
+				if (why === DESCRIPTION_NEEDED) this.asked = planId;
+				this.saved = { planId, ok: false, text: `${why} Nothing was changed.` };
 				return;
 			}
-			field.value = before;
-			const why = error instanceof Refused ? error.message : 'The change could not be saved.';
-			// Show the field for the letter, so she can fill it in and try again.
-			if (why === DESCRIPTION_NEEDED) this.asked = planId;
-			this.saved = { planId, ok: false, text: `${why} Nothing was changed.` };
+			saved = { ok: false, text: error.message };
+		}
+		try {
+			this.list = await loadPriceList(this.sql, this.list.date);
+			this.saved = { planId, ...saved };
+		} catch {
+			this.saved = { planId, ok: false, text: `${saved.text} ${NOT_SHOWN}` };
 		}
 	}
 

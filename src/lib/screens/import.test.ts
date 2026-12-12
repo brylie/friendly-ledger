@@ -61,8 +61,8 @@ describe('ImportScreen', () => {
 			select: () => Promise.reject(new Error('locked'))
 		});
 		await broken.refreshHistory();
-		expect(broken.error).toBe('The list of imports could not be read.');
-		expect(broken.historyLoaded).toBe(false);
+		expect(broken.historyFailed).toBe(true);
+		expect(broken.historyLoaded).toBe(true);
 	});
 
 	it('previews the file and saves nothing', async () => {

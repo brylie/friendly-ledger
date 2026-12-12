@@ -87,6 +87,7 @@ describe('DonorScreen', () => {
 		await screen.save();
 		expect(screen.result).toEqual({ ok: false, text: 'Type a name. Nothing was saved.' });
 		expect(screen.nameMissing).toBe(true);
+		expect(screen.saving).toBe(false);
 		expect(sql.all('SELECT display_name FROM donors')).toEqual([{ display_name: 'Alex Sample' }]);
 	});
 
@@ -99,5 +100,22 @@ describe('DonorScreen', () => {
 			text: 'The changes could not be saved. Nothing was changed.'
 		});
 		expect(screen.saving).toBe(false);
+	});
+
+	it('says the changes were saved when the donor cannot be read back', async () => {
+		await screen.load(alex);
+		if (!screen.fields) throw new Error('The form did not load.');
+		screen.fields.name = 'Alex Q. Sample';
+		const select = sql.select.bind(sql);
+		sql.select = () => Promise.reject(new Error('disk busy'));
+		await screen.save();
+		sql.select = select;
+		expect(screen.result).toEqual({
+			ok: false,
+			text: 'Saved. This screen could not be updated. Open it again to see the change.'
+		});
+		expect(sql.all('SELECT display_name FROM donors')).toEqual([
+			{ display_name: 'Alex Q. Sample' }
+		]);
 	});
 });

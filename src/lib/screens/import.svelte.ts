@@ -82,6 +82,8 @@ export class ImportScreen {
 	step = $state.raw<Step>({ name: 'choose' });
 	history = $state.raw<ImportSummary[]>([]);
 	historyLoaded = $state(false);
+	/** The earlier imports could not be read: the list says so instead of "No imports yet". */
+	historyFailed = $state(false);
 	busy = $state(false);
 	error = $state('');
 	message = $state('');
@@ -104,9 +106,11 @@ export class ImportScreen {
 	async refreshHistory(): Promise<void> {
 		try {
 			this.history = await listImports(this.sql);
-			this.historyLoaded = true;
+			this.historyFailed = false;
 		} catch {
-			this.error = 'The list of imports could not be read.';
+			this.historyFailed = true;
+		} finally {
+			this.historyLoaded = true;
 		}
 	}
 

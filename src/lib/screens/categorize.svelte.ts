@@ -30,6 +30,7 @@ import { formatCents } from '#lib/domain/money.ts';
 import { nextStep } from '#lib/domain/home.ts';
 import { queueOrder, similarKey } from '#lib/domain/suggestions.ts';
 import { currentOf, emptyHistory, step, visit, type History } from '#lib/domain/history.ts';
+import { NOT_SHOWN } from '#lib/screens/not-shown.ts';
 
 // docs/screens/categorize.md: one payment at a time, as a question with answers, and bulk
 // confirm for similar payments.
@@ -230,14 +231,18 @@ export class CategorizeScreen {
 	async run(change: () => Promise<void>, stayAt?: number) {
 		this.busy = true;
 		this.error = '';
+		let saved = false;
 		try {
 			await change();
+			saved = true;
 			await this.reload(stayAt);
 		} catch (cause) {
 			// Messages written for the editor (closed month, lines that do not add up) are shown.
 			const reason =
 				cause instanceof Error && cause.message.endsWith('.') ? ` ${cause.message}` : '';
-			this.error = `This could not be saved. Nothing was changed.${reason}`;
+			this.error = saved
+				? `Saved. ${NOT_SHOWN}`
+				: `This could not be saved. Nothing was changed.${reason}`;
 		} finally {
 			this.busy = false;
 		}
