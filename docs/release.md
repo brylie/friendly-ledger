@@ -21,18 +21,14 @@ For now, the developer builds, signs and notarizes each release on their own Mac
 
 1. [ ] Pick the version: `v` and a semantic version, such as `v1.0.0` (D56). For a test build, add a pre-release part, such as `v0.1.0-rc.1`. A test build does not freeze migrations.
 2. [ ] Set the same version, without the `v`, in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json`, with their lock files. Merge that change into `main`. The workflow stops if the tag, `tauri.conf.json` and `Cargo.toml` disagree. An agent can do steps 1 and 2 with the `release-prep` skill, which opens the pull request.
-3. [ ] Tag the merged commit on `main` and push the tag:
-   ```bash
-   git tag v1.0.0 && git push origin v1.0.0
-   ```
-4. [ ] Write the release notes in a file outside the repository, such as `notes.md`, in plain language. The editor sees them in the update message in the app (D77), so write what changed for her, not for a developer. The script puts the same text in the GitHub release and in `latest.json`, and `latest.json` does not change after the upload. To change the notes, delete the draft and run the script again.
-5. [ ] Build, sign and notarize on your Mac (see "Building on the developer's Mac" below):
+3. [ ] Write the release notes in a file outside the repository, such as `notes.md`, in plain language. The editor sees them in the update message in the app (D77), so write what changed for her, not for a developer. The script puts the same text in the GitHub release and in `latest.json`, and `latest.json` does not change after the upload. To change the notes, delete the draft and run the script again.
+4. [ ] Build, sign and notarize on your Mac (see "Building on the developer's Mac" below):
    ```bash
    scripts/release-local.sh v1.0.0 notes.md
    ```
-   The script runs every check, including those in "Checking a build", and asks before it uploads to a draft release: the `.dmg` and its checksum, and, once `bundle.createUpdaterArtifacts` is on, the `.app.tar.gz`, its `.sig` file and `latest.json`.
-6. [ ] Open the draft release on GitHub. Download the `.dmg` and open it on a Mac. No security warning should appear. Check that the release has `latest.json`, the `.app.tar.gz` and its `.sig` file. Without `latest.json` no installed copy finds the update.
-7. [ ] Publish the release. A test build is published as a pre-release.
+   The script makes the tag itself: do not tag by hand. It builds the latest commit of `main` and names it at the start. Only after every check passes, including those in "Checking a build", does it ask. On "y" it tags that commit, pushes the tag and uploads to a draft release: the `.dmg` and its checksum, and, once `bundle.createUpdaterArtifacts` is on, the `.app.tar.gz`, its `.sig` file and `latest.json`.
+5. [ ] Open the draft release on GitHub. Download the `.dmg` and open it on a Mac. No security warning should appear. Check that the release has `latest.json`, the `.app.tar.gz` and its `.sig` file. Without `latest.json` no installed copy finds the update.
+6. [ ] Publish the release. A test build is published as a pre-release.
 
 ### Building on the developer's Mac
 
@@ -48,7 +44,9 @@ One-time setup:
   ```
   Use the hash, not the name: two certificates can share a name. `security find-identity -v -p codesigning` lists the hashes. Keep the folder readable only by you (`chmod 700`, and `chmod 600` for the files). Never put it in the repository.
 
-The script builds the pushed tag in a clean worktree with its own build folder, so nothing in your working copy changes. A clean build takes a while, and Apple's notarization can add several minutes. The `.dmg` is kept in `release-out/`, which git ignores.
+The script builds in a clean worktree with its own build folder, so nothing in your working copy changes. A clean build takes a while, and Apple's notarization can add several minutes. The `.dmg` is kept in `release-out/`, which git ignores.
+
+If the tag is on GitHub already, because an earlier run pushed it and then stopped, the script builds that tag again, as long as it is on a commit in `main`. A tag on your Mac that is not on GitHub stops the script: delete it with `git tag -d v1.0.0` and run the script again.
 
 A local build has no build provenance from GitHub, so the release carries the `.dmg`'s SHA-256 checksum instead.
 
