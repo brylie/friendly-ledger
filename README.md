@@ -1,44 +1,98 @@
-# friendly-ledger
+# Friendly Ledger
 
-A desktop app for small nonprofits to code PayPal and check income and send year-end donation acknowledgment letters. Local-first, built with Tauri, SvelteKit and SQLite.
+[![Latest release](https://img.shields.io/github/v/release/WesternFriend/friendly-ledger?label=release)](https://github.com/WesternFriend/friendly-ledger/releases/latest)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+![macOS 27 or later, Apple silicon](https://img.shields.io/badge/macOS-27%2B%2C%20Apple%20silicon-lightgrey)
 
-The app runs entirely on the user's computer. SvelteKit 3 is built as a static single-page app and shown inside a Tauri window; data lives in a local SQLite file. See [docs/SPEC.md](docs/SPEC.md) for the product and technical spec, and [AGENTS.md](AGENTS.md) for the rules that apply to every change.
+Friendly Ledger is a Mac app for [Western Friend](https://westernfriend.org), a small Quaker magazine. It helps the editor categorize each month's PayPal payments and checks, and make the year-end contribution letters for donors. It works offline, and the records stay on the editor's Mac.
 
-This repository is public. Never commit personal or financial data. Test fixtures use fake data only.
+## Why it exists
 
-## Prerequisites (macOS)
+Every month, the editor reads each PayPal payment and types it into a spreadsheet for the bookkeeper. In January, the same payments are read again to write a thank-you letter to each donor. The same decision is made twice, by hand, and typing mistakes creep in.
 
-- Node.js (current LTS) and npm.
-- Rust (stable).
-- Xcode Command Line Tools (`xcode-select --install`).
+Friendly Ledger makes each decision once. The editor imports the PayPal statement, confirms how each payment is split between a subscription and a contribution, and records the checks. That one record then gives the bookkeeper the sheet they already know, and gives each donor a letter with their contribution total for the year.
 
-Node and Rust versions are pinned in `mise.toml` and managed with [mise](https://mise.jdx.dev/). Run `mise install` in this folder once. If mise is not activated in your shell, put `mise exec --` in front of the commands below (for example `mise exec -- npm run test`), so the pinned versions are used.
+## Who it is for
 
-## Commands
+- **The editor** uses the app a few times a month. No accounting background is needed: every suggestion says why it was made.
+- **The board** can see what the app does with donor data, and that it stays with the organization.
+- **The bookkeeper** gets the same coded PayPal sheet as before, in the same layout.
+- **Donors** can read below what is stored about them and where.
+- **Developers and coding agents** who want to help will find the setup in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Run `npm install` once, then:
+The app is built for Western Friend only (decision D70). The code is public so anyone can see how it works. Other organizations are welcome to read it or adapt it under the license, but it is not a general product.
 
-- `npm run tauri dev`: run the desktop app with hot reload.
-- `npm run test`: unit tests.
-- `npm run check`: Svelte and TypeScript checks.
-- `npm run lint`: Prettier and ESLint checks (`npm run format` fixes formatting).
-- `npm run tauri build`: build the macOS app bundle.
-- `npm run db:reset`: delete the development database, so the app builds it again from the migrations. Close the app first.
-- `npm run fake:paypal`: write a fake PayPal statement to `fake-data/` for trying the import screen by hand. Add `-- --help` to see the options (month, number of months, Excel form, edge cases).
+## What it does
 
-`npm run tauri dev` uses its own database file, `friendly-ledger-dev-<folder>.db`, named after the checkout's folder, so each worktree has its own. A new one is filled with the fake PayPal statement from `tests/fixtures/`, with its suggestions confirmed. The built app uses `friendly-ledger.db`. The reset script only knows the first one (D75). Each checkout also serves on its own port, worked out from the folder name, so several worktrees can run the app at once (D81).
+### Each month
 
-## Layout
+1. **Import the PayPal statement.** Choose the month's CSV file. The app shows what is new, what was already imported and what is not money in. Nothing is saved until you choose "Import", and an import can be undone.
+2. **Categorize payments.** Most payments come with a suggestion and a plain reason, such as a known subscription plan. You confirm it, or change the split lines. Several payments that are alike can be confirmed together. Nothing is categorized without you.
+3. **Record checks.** Type each deposit from the bank statement, one check at a time. The app adds them up and, if you type the deposit from the bank statement, compares the two.
+4. **Close the month.** See the totals by account, then export the coded PayPal sheet (.xlsx) for the bookkeeper.
 
-- `src/lib/domain/`: pure TypeScript rules (money, parsing, matching, letters), fully unit-tested.
-- `src/lib/db/`: the only code that talks to SQLite.
-- `src/lib/components/`, `src/lib/styles/`: shared components and design tokens.
-- `src/routes/`: one folder per screen.
-- `src-tauri/`: the Tauri (Rust) shell and the SQLite migrations.
-- `tests/fixtures/`: fake sample data.
-- `scripts/`: small development scripts.
-- `docs/design/`: the exported design canvas.
+### Each January
 
-## App icon
+5. **Year-end letters.** The app lists who gets a letter and their contribution total. A checklist shows what to finish first. Preview each letter, export them as PDFs to print, and mark each one as sent. A sent letter is locked.
+6. **Export the year.** Save every categorized payment of the year in one .xlsx file.
 
-The icon is drawn in `src-tauri/app-icon.svg`. After changing it, run `npm run tauri icon src-tauri/app-icon.svg` to rebuild the files in `src-tauri/icons/`. The command also creates `android/` and `ios/` folders there, which this project does not use.
+### All year
+
+- **Donors.** A list of everyone who paid, with a page for each person and an optional mailing address. Two records for the same person can be merged, and the merge can be undone.
+- **Backups.** Copies of the records go to an external drive and an iCloud Drive folder you choose. Home shows when a backup needs a look.
+- **Updates.** The app says when a new version is ready and installs it only when you click "Install and restart".
+
+## Privacy and your data
+
+- **The records live on the Mac.** They are in one database file on the editor's computer. Backups go only to the folders the editor chooses.
+- **No account and no tracking.** There is no cloud service, no analytics and no crash reporting.
+- **Little network use.** The app checks GitHub for a new version when it starts and when you ask. Links you click, such as "Open in PayPal", open in your browser. Nothing else goes over the internet.
+- **Less is stored.** The app never stores bank account numbers, card numbers or government ID numbers, even when the PayPal file has them.
+- **The disk is encrypted by macOS.** Turn on FileVault to protect the records at rest.
+- **The code has no real data.** This repository is public, so every name, email and amount in it is invented.
+
+The details, and the rules every new feature is checked against, are in [the privacy page](docs/privacy.md).
+
+## Install
+
+1. Download the `.dmg` file from the [latest release](https://github.com/WesternFriend/friendly-ledger/releases/latest).
+2. Open it and drag Friendly Ledger to your Applications folder.
+
+You need a Mac with Apple silicon and macOS 27 or later. The app is signed and notarized by Apple, so it opens without a security warning. Each release also lists the file's SHA-256 checksum, if you want to verify the download. After the first install, the app offers new versions itself.
+
+## Where it stands
+
+Friendly Ledger is in active use and testing before version 1.0. The monthly routine, donors, backups, updates and the year-end letters are built. The editor starts entering real records with version 1.0.
+
+Not built, on purpose:
+
+- A first-time import of earlier years. Earlier months are imported one statement at a time (decision D71).
+- Sending email. Letters are PDFs to print.
+- A connection to the PayPal API. The app reads the CSV statement.
+- More than one user or computer.
+- Unusual cases, such as other currencies or group orders. These go to "Needs your decision" with a plain reason, and the editor handles them by hand.
+
+The letter wording is waiting for a review by the organization's accountant. The plans for each stage are in the [GitHub milestones](https://github.com/WesternFriend/friendly-ledger/milestones). What changed in each version is in the [release notes](https://github.com/WesternFriend/friendly-ledger/releases).
+
+## Built with
+
+[Tauri 2](https://tauri.app), [SvelteKit](https://svelte.dev/docs/kit) and SQLite. The app is a static page in a Tauri window, with no server. The rules for money, matching and letters are plain TypeScript, with tests for each worked example.
+
+## Documentation
+
+| Read this                                              | For                                                          |
+| ------------------------------------------------------ | ------------------------------------------------------------ |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                     | Setting up, running and checking the app                     |
+| [AGENTS.md](AGENTS.md)                                 | The rules every change follows, for people and coding agents |
+| [docs/SPEC.md](docs/SPEC.md)                           | What the app does and why: domain rules, data and scope      |
+| [docs/month-in-the-life.md](docs/month-in-the-life.md) | Who uses the app and what a normal month looks like          |
+| [docs/screens/](docs/screens/README.md)                | What each screen shows and does                              |
+| [docs/examples.md](docs/examples.md)                   | Worked examples with exact results, turned into tests        |
+| [docs/glossary.md](docs/glossary.md)                   | The one word to use for each idea                            |
+| [docs/decisions/](docs/decisions/)                     | Each decision and the reason for it, one file each           |
+| [docs/privacy.md](docs/privacy.md)                     | What is stored, where, and when the network is used          |
+| [docs/release.md](docs/release.md)                     | How a release is built, signed and published                 |
+
+## License
+
+[Apache License 2.0](LICENSE).
