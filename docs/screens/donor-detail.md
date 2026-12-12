@@ -79,5 +79,5 @@ When there is neither: "No letters yet."
 ## Not built here
 
 - Adding or removing emails, and notes.
-- Merging donors: a separate issue.
+- Merging donors: on the Donors screen (`donors.md`, "Merge two donors").
 - Donor type (person or organization): removed by D72.

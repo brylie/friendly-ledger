@@ -2,15 +2,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
-	import { loadDonorList, searchDonors, type DonorListRow } from '#lib/db/donors.ts';
-	import { listTaxYears, startYear } from '#lib/db/letters.ts';
+	import MergeDonorsDialog from '#lib/components/MergeDonorsDialog.svelte';
 	import { appSql } from '#lib/db/sql.ts';
 	import { formatCents } from '#lib/domain/money.ts';
-
-	let donors = $state.raw<DonorListRow[] | null>(null);
-	let year = $state(0);
-	let search = $state('');
-	let failed = $state(false);
+	import { DonorsScreen } from '#lib/screens/donors.svelte.ts';
 
 	function today(): string {
 		const now = new Date();
@@ -18,56 +13,117 @@
 		return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 	}
 
-	// The year Year-end letters starts on (docs/screens/donors.md, "Tax year").
-	async function load() {
-		failed = false;
-		try {
-			year = startYear(await listTaxYears(appSql), today());
-			donors = await loadDonorList(appSql, year);
-		} catch {
-			failed = true;
-		}
-	}
+	const screen = new DonorsScreen(appSql, today);
+	let dialog = $state<HTMLDialogElement | undefined>();
 
 	onMount(() => {
-		void load();
+		void screen.load();
 	});
 
-	const shown = $derived(donors === null ? [] : searchDonors(donors, search));
+	async function compare() {
+		if (await screen.compare()) dialog?.showModal();
+	}
 </script>
 
-{#if failed}
+{#if screen.failed}
 	<h1>Donors</h1>
 	<p class="notice error" role="alert">The donors could not be loaded. Nothing was changed.</p>
-	<button type="button" class="button secondary" onclick={() => load()}> Try again </button>
-{:else if donors === null}
+	<button type="button" class="button secondary" onclick={() => screen.load()}> Try again </button>
+{:else if screen.donors === null}
 	<h1>Donors</h1>
 	<p class="muted" role="status">Loading donors…</p>
 {:else}
 	<h1>Donors</h1>
 
-	{#if donors.length === 0}
+	{#if screen.donors.length === 0}
 		<p>No donors yet. Donors are added when you import a PayPal file or record checks.</p>
 	{:else}
 		<label class="search">
 			Search by name or email
-			<input type="text" bind:value={search} />
+			<input type="text" bind:value={screen.search} />
 		</label>
 
-		{#if shown.length === 0}
-			<p role="status">No donor matches "{search.trim()}".</p>
+		<div role="alert">
+			{#if screen.error}<p class="notice error">{screen.error}</p>{/if}
+		</div>
+		<div role="status">
+			{#if screen.saved}
+				<p class="notice ok">
+					<strong>{screen.saved.text}</strong>
+					{#if screen.saved.undo}
+						<button
+							type="button"
+							class="link"
+							disabled={screen.busy}
+							onclick={() => void screen.undo()}
+						>
+							Undo
+						</button>
+					{/if}
+				</p>
+			{/if}
+			{#if screen.stale}
+				<p class="notice warn">
+					The list could not be loaded again. Open Donors again to see the changes.
+				</p>
+			{/if}
+		</div>
+
+		{#if screen.ticked.length > 0}
+			<div class="merge-line">
+				{#if screen.ticked.length === 1}
+					<span>
+						{screen.tickedNames[0]} is selected. Select one more donor to merge with.
+					</span>
+				{:else}
+					<span>{screen.tickedNames[0]} and {screen.tickedNames[1]} are selected.</span>
+					<button
+						type="button"
+						class="button"
+						disabled={screen.busy}
+						onclick={() => void compare()}
+					>
+						Compare and merge
+					</button>
+				{/if}
+				<button
+					type="button"
+					class="link"
+					onclick={() => {
+						screen.clear();
+					}}
+				>
+					Clear
+				</button>
+			</div>
+		{/if}
+
+		{#if screen.shown.length === 0}
+			<p role="status">No donor matches "{screen.search.trim()}".</p>
 		{:else}
 			<table class="list">
 				<thead>
 					<tr>
+						<th scope="col"><span class="visually-hidden">Select</span></th>
 						<th scope="col">Donor</th>
 						<th scope="col">Notes</th>
-						<th scope="col" class="amount">{year} contributions</th>
+						<th scope="col" class="amount">{screen.year} contributions</th>
 					</tr>
 				</thead>
 				<tbody>
-					{#each shown as donor (donor.id)}
+					{#each screen.shown as donor (donor.id)}
 						<tr>
+							<td class="select">
+								<input
+									type="checkbox"
+									aria-label="Select {donor.name} to merge"
+									checked={screen.ticked.includes(donor.id)}
+									disabled={screen.ticked.length === 2 && !screen.ticked.includes(donor.id)}
+									onchange={() => {
+										screen.toggle(donor.id);
+									}}
+								/>
+							</td>
 							<td>
 								<a href={resolve('/donors/[donor]', { donor: String(donor.id) })}>
 									{donor.name}
@@ -87,9 +143,20 @@
 			</table>
 		{/if}
 	{/if}
+	<MergeDonorsDialog {screen} bind:dialog />
 {/if}
 
 <style>
+	.select {
+		width: 1%;
+	}
+	.merge-line {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+		align-items: center;
+		margin: 0 0 12px;
+	}
 	.small {
 		font-size: 13px;
 	}

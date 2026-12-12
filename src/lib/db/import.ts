@@ -416,7 +416,8 @@ export async function undoImport(sql: Sql, batchId: number): Promise<void> {
 			sql: `DELETE FROM donors
 			      WHERE import_batch_id = ?
 			        AND id NOT IN (SELECT donor_id FROM payments WHERE donor_id IS NOT NULL)
-			        AND id NOT IN (SELECT donor_id FROM subscriptions WHERE donor_id IS NOT NULL)`,
+			        AND id NOT IN (SELECT donor_id FROM subscriptions WHERE donor_id IS NOT NULL)
+			        AND id NOT IN (SELECT merged_into_id FROM donors WHERE merged_into_id IS NOT NULL)`,
 			params: [batchId]
 		},
 		{
