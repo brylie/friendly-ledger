@@ -116,8 +116,12 @@
 				count: possibleMatches,
 				title: one(possibleMatches, 'possible duplicate donor', 'possible duplicate donors'),
 				text: 'Check whether they are the same person.',
-				route: routes.categorize,
-				action: 'Compare'
+				// Opens the payment whose card asks "Same person" or "New donor".
+				route:
+					home.attention.matchPaymentId === null
+						? routes.categorize
+						: (`/categorize?payment=${home.attention.matchPaymentId}` as const),
+				action: 'Open payment'
 			},
 			{
 				count: unlinkedSubscriptions,

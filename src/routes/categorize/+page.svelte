@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import PaymentEditor from '#lib/components/PaymentEditor.svelte';
 	import {
 		answerPossibleMatch,
@@ -10,6 +11,7 @@
 		listMonths,
 		listPayments,
 		loadChoices,
+		monthOfPayment,
 		markNotIncome,
 		restorePayment,
 		undoConfirm,
@@ -82,7 +84,8 @@
 
 	const stepRoutes = { import: '/import', categorize: '/categorize', close: '/close' } as const;
 
-	const key = (month: MonthSummary) => `${month.year}-${String(month.month).padStart(2, '0')}`;
+	const key = (month: Pick<MonthSummary, 'year' | 'month'>) =>
+		`${month.year}-${String(month.month).padStart(2, '0')}`;
 	const month = $derived(months.find((entry) => key(entry) === monthKey) ?? null);
 	const monthLabel = $derived(month ? `${monthName(monthKey)} ${month.year}` : '');
 	const monthIndex = $derived(months.findIndex((entry) => key(entry) === monthKey));
@@ -187,6 +190,14 @@
 			// The earliest open month that has payments to do, or else the latest month.
 			const first = months.find((entry) => !entry.closed && entry.todo > 0) ?? months.at(-1);
 			monthKey = first ? key(first) : '';
+			// "?payment=12" opens that payment, in its month, whatever the filter shows.
+			const asked = Number(page.url.searchParams.get('payment'));
+			const target = asked > 0 ? await monthOfPayment(appSql, asked) : null;
+			if (target) {
+				monthKey = key(target);
+				currentId = asked;
+				pinned = true;
+			}
 			await reload(0);
 		} catch {
 			error = 'The payments could not be read.';
