@@ -12,6 +12,11 @@ export interface Attention {
 	unlinkedSubscriptions: number;
 	/** New donors with the same name as another donor, not answered yet. */
 	possibleMatches: number;
+	/**
+	 * The earliest payment of a donor with a possible match that is not answered: the one
+	 * "Open payment" opens. null when there is none.
+	 */
+	matchPaymentId: number | null;
 	/** Saved deposit batches whose checks do not add up to the bank statement. */
 	batchesOff: number;
 }
@@ -85,6 +90,11 @@ async function loadAttention(sql: Sql): Promise<Attention> {
 		   (SELECT COUNT(*) FROM donors
 		    WHERE possible_match_donor_id IS NOT NULL AND merged_into_id IS NULL
 		   ) AS possibleMatches,
+		   (SELECT payments.id FROM payments
+		    JOIN donors ON donors.id = payments.donor_id
+		    WHERE donors.possible_match_donor_id IS NOT NULL AND donors.merged_into_id IS NULL
+		    ORDER BY payments.date_local, payments.time_local, payments.id LIMIT 1
+		   ) AS matchPaymentId,
 		   (SELECT COUNT(*) FROM check_batches
 		    -- A deposit without a bank statement amount is not compared (D63).
 		    WHERE status = 'saved' AND expected_total_cents IS NOT NULL AND expected_total_cents <>
@@ -92,7 +102,9 @@ async function loadAttention(sql: Sql): Promise<Attention> {
 		       WHERE check_batch_id = check_batches.id)
 		   ) AS batchesOff`
 	);
-	return row ?? { unlinkedSubscriptions: 0, possibleMatches: 0, batchesOff: 0 };
+	return (
+		row ?? { unlinkedSubscriptions: 0, possibleMatches: 0, matchPaymentId: null, batchesOff: 0 }
+	);
 }
 
 /** today is YYYY-MM-DD on the editor's computer. */

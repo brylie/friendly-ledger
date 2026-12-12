@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import {
 		listImports,
@@ -131,9 +131,11 @@
 		}
 	}
 
-	function askUndo(entry: ImportSummary | undefined) {
+	async function askUndo(entry: ImportSummary | undefined) {
 		if (!entry) return;
 		undoTarget = entry;
+		// The question is drawn first, so the dialog opens with the focus on Cancel.
+		await tick();
 		undoDialog?.showModal();
 	}
 
@@ -505,7 +507,7 @@
 				class="button quiet"
 				disabled={busy}
 				onclick={() => {
-					askUndo(history.find((entry) => entry.id === batchId));
+					void askUndo(history.find((entry) => entry.id === batchId));
 				}}
 			>
 				Undo this import
@@ -531,7 +533,7 @@
 					<th scope="col">Dates in the file</th>
 					<th scope="col" class="amount">New payments</th>
 					<th scope="col" class="amount">Duplicates skipped</th>
-					<th scope="col">Undo</th>
+					<th scope="col" class="undo">Undo</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -542,20 +544,20 @@
 						<td>{range(entry.dateFrom, entry.dateTo)}</td>
 						<td class="amount">{entry.newPayments}</td>
 						<td class="amount">{entry.duplicates}</td>
-						<td>
+						<td class="undo">
 							{#if entry.undoBlocked}
 								<span class="muted">{entry.undoBlocked}</span>
 							{:else}
 								<button
 									type="button"
-									class="button quiet"
+									class="button secondary"
 									disabled={busy}
 									aria-label="Undo the import of {entry.fileName}"
 									onclick={() => {
-										askUndo(entry);
+										void askUndo(entry);
 									}}
 								>
-									Undo
+									Undo import
 								</button>
 							{/if}
 						</td>
@@ -581,7 +583,9 @@
 			</p>
 		{/if}
 		<div class="actions end">
-			<button type="button" class="button secondary" onclick={() => undoDialog?.close()}>
+			<!-- The question opens on Cancel, never on the button that removes the payments (#57). -->
+			<!-- svelte-ignore a11y_autofocus -->
+			<button type="button" class="button secondary" autofocus onclick={() => undoDialog?.close()}>
 				Cancel
 			</button>
 			<button type="button" class="button" onclick={confirmUndo}>Undo the import</button>
@@ -663,6 +667,13 @@
 	.end {
 		justify-content: flex-end;
 		margin-top: 20px;
+	}
+
+	/* Undo is set apart from the row's data (#57). */
+	.undo {
+		text-align: end;
+		padding-left: 24px;
+		white-space: nowrap;
 	}
 
 	section[aria-labelledby='history-heading'] {

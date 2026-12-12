@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import CategorizeTable from '#lib/components/CategorizeTable.svelte';
 	import ChangeDonorDialog from '#lib/components/ChangeDonorDialog.svelte';
 	import ConfirmSimilarDialog from '#lib/components/ConfirmSimilarDialog.svelte';
@@ -28,7 +29,8 @@
 		screen.remember();
 	});
 
-	onMount(() => screen.load());
+	// "?payment=12" opens that payment, as Home's "Open payment" does.
+	onMount(() => screen.load(Number(page.url.searchParams.get('payment'))));
 
 	// A click or a focus outside the "Filter" panel closes it, and so does Escape.
 	function closeFilter(event: Event) {

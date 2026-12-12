@@ -121,6 +121,19 @@ export async function listMonths(sql: Sql): Promise<MonthSummary[]> {
 	}));
 }
 
+/** The month a payment is in, for opening one payment (docs/screens/categorize.md). */
+export async function monthOfPayment(
+	sql: Sql,
+	paymentId: number
+): Promise<{ year: number; month: number } | null> {
+	const [row] = await sql.select<{ year: number; month: number }>(
+		`SELECT months.year, months.month FROM payments
+		 JOIN months ON months.id = payments.month_id WHERE payments.id = ?`,
+		[paymentId]
+	);
+	return row ?? null;
+}
+
 /** How many payments in open months are suggested or need a decision. */
 export async function countTodo(sql: Sql): Promise<number> {
 	const [row] = await sql.select<{ todo: number }>(

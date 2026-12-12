@@ -8,7 +8,7 @@ Route: `/categorize`. Sidebar label: "Categorize payments", with the number of p
 
 Design: artboard `CategorizeV2` ("Categorize v2: one question, answers in plain words"). The artboard `Review` is the old design. It is on the Archive page of the canvas.
 
-Where it stands: Spec page and app in step, payments out included (D78, 12 December 2026). Artboard behind: payments out (12 December), "‹ Back" and "Forward ›" (11 December); the organization question is gone (D72). `Review` is archived.
+Where it stands: Spec page and app in step, payments out included (D78, 12 December 2026), with the actions kept in view (#55) and opening one payment from Home (#58), both 12 December. Artboard behind: the actions kept in view at the bottom of the window, payments out (12 December), "‹ Back" and "Forward ›" (11 December); the organization question is gone (D72). `Review` is archived.
 
 ## Purpose
 
@@ -50,6 +50,10 @@ Added after the editor's check-in on 11 December 2026: she wants to go back to a
 - A payment opened with "Back" or "Forward" is shown even when "Show" in the filter does not list it, so a confirmed payment opens with "You categorized this $90.00" and can be changed. After she confirms it, the screen goes on to the next payment to do.
 - The payments seen are remembered while the screen is open, for one month and one filter. Changing the month or the filter starts again.
 - A button with nowhere to go is disabled. In the Table view the line is not shown: the table already lists every payment.
+
+### Opening one payment
+
+Home opens the screen at one payment for a possible duplicate donor (`home.md`). The address names the payment: `/categorize?payment=12`. The screen opens at that payment's month and shows the payment, even when "Show" in the filter does not list it, as "‹ Back" does. Its header shows the possible match with "Same person" and "New donor". After she confirms it, the screen goes on to the next payment to do.
 
 ### Filter
 
@@ -217,6 +221,8 @@ Shown for a subscription ID that is not linked: a "Plan" menu, filled in when th
 - **More** (a small menu), shown only when it has an action:
   - "Not income", not for a check: marks the payment as excluded. It leaves the queue and can be restored from the filter.
 - Hint beside the buttons: "⌘↩ confirms".
+
+The line of actions stays in view at the bottom of the window while the answers scroll, so "Confirm" can be seen without scrolling as soon as a payment opens, at the smallest window too (1024 × 700). It has the card's background, so the answers pass under it.
 
 After Confirm: the next payment is shown, with the message "Saved." and "Undo" above the card. Undo puts the payment back as it was, and removes the subscription link if this confirm created it. When other payments in the month have the same suggestion reason, the message adds: "14 more payments in October look the same." with "Review and confirm all 14". The message stays on the next payment until she acts again.
 

@@ -49,6 +49,34 @@ describe('CategorizeScreen', () => {
 		expect(todo.count).toBe(await countTodo(sql));
 	});
 
+	it('opens one given payment in its month, even outside the filter, and keeps it after the match is answered (#58)', async () => {
+		const [match] = sql.all<{ id: number }>(
+			`SELECT payments.id FROM payments JOIN donors ON donors.id = payments.donor_id
+			 WHERE donors.possible_match_donor_id IS NOT NULL ORDER BY payments.date_local LIMIT 1`
+		);
+		if (!match) throw new Error('The fixture has no possible match.');
+		// Confirmed first, so "To do" does not list it.
+		const before = new CategorizeScreen(sql);
+		await before.load(match.id);
+		const payment = before.current;
+		if (!payment) throw new Error('The payment did not open.');
+		await before.confirm(payment, payment.lines, null);
+		expect(before.error).toBe('');
+
+		const opened = new CategorizeScreen(sql);
+		await opened.load(match.id);
+		expect(opened.filter).toBe('todo');
+		expect(opened.current?.id).toBe(match.id);
+		expect(opened.current?.status).toBe('confirmed');
+		expect(opened.monthKey).toBe(opened.current?.dateLocal.slice(0, 7));
+		const current = opened.current;
+		if (!current?.donor?.possibleMatch) throw new Error('The match question is not shown.');
+
+		await opened.answerMatch(current, false);
+		expect(opened.current?.id).toBe(match.id);
+		expect(opened.current?.donor?.possibleMatch).toBeNull();
+	});
+
 	it('confirm saves the payment, moves on, and updates the to-do count at once', async () => {
 		const before = todo.count;
 		const payment = openSuggested();

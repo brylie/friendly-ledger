@@ -312,7 +312,8 @@ describe('fixture: paypal-statement.csv (as downloaded from PayPal)', () => {
 		expect(all.filter((payment) => payment.subscriptionId === 'I-FAKESUB00003')).toHaveLength(3);
 		expect(all.filter((payment) => payment.transactionId === null)).toHaveLength(1);
 		expect(all.filter((payment) => payment.currency !== 'USD')).toHaveLength(1);
-		expect(all.map((payment) => payment.taxYear).filter((year) => year === 2027)).toEqual([2027]);
+		// Every payment is in 2026, so a seeded database opens Donors and letters on 2026 (#56).
+		expect(new Set(all.map((payment) => payment.taxYear))).toEqual(new Set([2026]));
 		expect(all.find((payment) => payment.timeLocal === '23:30:00')).toMatchObject({
 			dateLocal: '2026-12-31',
 			taxYear: 2026

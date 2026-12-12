@@ -8,7 +8,7 @@ Route: `/`. Sidebar label: "Home".
 
 Design: artboard `Main` ("Home: month chips, current month, exceptions (dark)"). Compared on 3 December 2026: in step.
 
-Where it stands: Built. Artboard behind: "close and export", "Reopen", "Last backup" and "Backups need a look" (D74), and that its "Open Settings" opens Settings at Backups.
+Where it stands: Built. "Open payment" for a possible duplicate donor opens that payment (#58, 12 December 2026): spec page and app in step. Artboard behind: "Open payment", "close and export", "Reopen", "Last backup" and "Backups need a look" (D74), and that its "Open Settings" opens Settings at Backups.
 
 ## Purpose
 
@@ -74,7 +74,7 @@ Exceptions only: things the steps of a month do not cover. Payments to categoriz
 
 | Row                                             | Help                                                                                       | Counts                                                                        | Button          |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | --------------- |
-| "1 possible duplicate donor"                    | "Check whether they are the same person."                                                  | Donors with a "Possible match" that is not answered                           | "Compare"       |
+| "1 possible duplicate donor"                    | "Check whether they are the same person."                                                  | Donors with a "Possible match" that is not answered                           | "Open payment"  |
 | "1 PayPal subscription is not linked to a plan" | "Its payment is confirmed, but two plans share the price. Choose the plan on the payment." | Subscription IDs with a confirmed payment in an open month and no plan        | "Open payments" |
 | "1 deposit does not match the bank statement"   | "A missing check or a typing mistake is the usual cause."                                  | Saved deposit batches whose checks do not add up to the bank statement amount | "Open checks"   |
 | "Backups need a look"                           | See below                                                                                  | One row, when one of the reasons below applies                                | "Open Settings" |
@@ -86,6 +86,8 @@ The help of the backup row is the first reason that applies:
 | No backup folder is chosen                                   | "No backup folder is chosen. Choose an external drive and an iCloud Drive folder."        |
 | The last copy failed in a folder that was found              | "The last backup to “Backup drive” failed. Close the app to try again."                   |
 | A chosen folder has no copy from the last 7 days, or no copy | "“Backup drive” has no copy from the last 7 days. Plug in the drive, then close the app." |
+
+"Open payment" opens Categorize payments at the payment of a donor with a possible match that is not answered, so its card with "Same person" and "New donor" is the first thing she sees. With several, it opens the earliest payment. When she answers, the count goes down.
 
 "Open Settings" opens Settings scrolled to its "Backups" section.
 

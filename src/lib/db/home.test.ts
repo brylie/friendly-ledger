@@ -3,7 +3,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { confirmPayments, listPayments } from './categorize.ts';
+import {
+	answerPossibleMatch,
+	confirmPayments,
+	listPayments,
+	monthOfPayment
+} from './categorize.ts';
 import { loadHome } from './home.ts';
 import { prepareImport, saveImport } from './import.ts';
 import { createTestSql, type TestSql } from './test-sql.ts';
@@ -35,6 +40,7 @@ describe('loadHome', () => {
 		expect(home.attention).toEqual({
 			unlinkedSubscriptions: 0,
 			possibleMatches: 0,
+			matchPaymentId: null,
 			batchesOff: 0
 		});
 	});
@@ -63,6 +69,32 @@ describe('loadHome', () => {
 				'SELECT COUNT(*) AS n FROM donors WHERE possible_match_donor_id IS NOT NULL'
 			)[0]?.n
 		);
+	});
+
+	it('opens the earliest payment of a donor with a possible match that is not answered (#58)', async () => {
+		await importFixture();
+		const [first] = sql.all<{ id: number; donor_id: number }>(
+			`SELECT payments.id, payments.donor_id FROM payments
+			 JOIN donors ON donors.id = payments.donor_id
+			 WHERE donors.possible_match_donor_id IS NOT NULL
+			 ORDER BY payments.date_local, payments.time_local, payments.id LIMIT 1`
+		);
+		if (!first) throw new Error('The fixture has no possible match.');
+		const { attention } = await loadHome(sql, '2026-12-03');
+		expect(attention.matchPaymentId).toBe(first.id);
+		// Categorize opens it in its month, with the match question on its card.
+		const month = await monthOfPayment(sql, first.id);
+		if (!month) throw new Error('The payment has no month.');
+		const payment = (await listPayments(sql, month.year, month.month)).find(
+			(entry) => entry.id === first.id
+		);
+		expect(payment?.donor?.possibleMatch).not.toBeNull();
+
+		// Once answered, the count goes down and nothing is left to open.
+		await answerPossibleMatch(sql, first.donor_id, false);
+		const after = await loadHome(sql, '2026-12-03');
+		expect(after.attention.possibleMatches).toBe(attention.possibleMatches - 1);
+		expect(after.attention.matchPaymentId).not.toBe(first.id);
 	});
 
 	it('counts a subscription that stays unlinked after its payment is confirmed', async () => {

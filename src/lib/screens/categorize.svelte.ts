@@ -10,6 +10,7 @@ import {
 	listPayments,
 	loadChoices,
 	markNotIncome,
+	monthOfPayment,
 	restorePayment,
 	undoConfirm,
 	type Choices,
@@ -40,7 +41,8 @@ export const filters: { value: Filter; label: string }[] = [
 	{ value: 'all', label: 'All' }
 ];
 
-export const key = (month: MonthSummary) => `${month.year}-${String(month.month).padStart(2, '0')}`;
+export const key = (month: Pick<MonthSummary, 'year' | 'month'>) =>
+	`${month.year}-${String(month.month).padStart(2, '0')}`;
 
 function matches(payment: PaymentView, wanted: Filter): boolean {
 	if (wanted === 'all') return true;
@@ -213,7 +215,8 @@ export class CategorizeScreen {
 		await this.afterRun();
 	}
 
-	async load() {
+	/** Opens the screen. With a payment ID, it opens that payment in its month, whatever the filter shows. */
+	async load(paymentId = 0) {
 		try {
 			[this.months, this.choices] = await Promise.all([
 				listMonths(this.sql),
@@ -223,6 +226,12 @@ export class CategorizeScreen {
 			const first =
 				this.months.find((entry) => !entry.closed && entry.todo > 0) ?? this.months.at(-1);
 			this.monthKey = first ? key(first) : '';
+			const target = paymentId > 0 ? await monthOfPayment(this.sql, paymentId) : null;
+			if (target) {
+				this.monthKey = key(target);
+				this.currentId = paymentId;
+				this.pinned = true;
+			}
 			await this.reload(0);
 		} catch {
 			this.error = 'The payments could not be read.';

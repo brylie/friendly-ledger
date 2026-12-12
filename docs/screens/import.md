@@ -8,7 +8,7 @@ Route: `/import`. Sidebar label: "Import".
 
 Design: artboard `Import` ("Import PayPal: preview before saving"). Compared on 3 December 2026: in step with this page. The app is in step too.
 
-Where it stands: Undo is refused for an import with a payment in a sent letter (D76, 12 December 2026): spec page and app in step, the artboard does not show this state. Payments out (D78, 12 December 2026) replace the notice "Not imported, please check": spec page and app in step, artboard behind. Otherwise artboard, spec page and app in step.
+Where it stands: Undo is refused for an import with a payment in a sent letter (D76, 12 December 2026): spec page and app in step, the artboard does not show this state. Payments out (D78, 12 December 2026) replace the notice "Not imported, please check": spec page and app in step, artboard behind. Undo in the table is a button set apart from the row, and its question opens on "Cancel" (#57, 12 December 2026): spec page and app in step, artboard behind. Otherwise artboard, spec page and app in step.
 
 ## Purpose
 
@@ -85,7 +85,9 @@ Empty rows at the end of the file are skipped without a message.
 
 A table under step 1, with the heading "Earlier imports": file name, date imported, date range, new payments, duplicates skipped, and "Undo".
 
+- "Undo import" is a secondary button in the last column, set apart from the row's data, not a link.
 - Undo asks first: "Undo this import? Its 84 payments will be removed." If some are confirmed: "4 payments are confirmed. Their categorization will be lost." It also removes the donors and subscription links the import created (`SPEC.md` 5.6). An import never changes a payment of another import, so undo returns the app to the state before it.
+- The question opens with the focus on "Cancel", never on "Undo the import".
 - Undo is not offered when a payment of the batch is in a closed month or a sent letter. The row says why: "This import has payments in a closed month." or "This import has payments in a letter that was sent." A payment is in a sent letter when that letter's stored copy counted it (D76).
 
 ## Rules the screen must keep

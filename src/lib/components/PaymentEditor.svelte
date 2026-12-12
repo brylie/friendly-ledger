@@ -801,8 +801,14 @@
 		font-weight: 500;
 	}
 
+	/* Confirm stays in view at the bottom of the window while the answers scroll (#55). */
 	footer {
+		position: sticky;
+		bottom: 0;
+		z-index: 1;
 		align-items: center;
+		padding-block: 8px;
+		background: var(--surface);
 	}
 
 	.main {

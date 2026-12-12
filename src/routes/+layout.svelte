@@ -104,7 +104,14 @@
 		min-height: 100vh;
 	}
 
+	/* Stays in view while the main content scrolls (#54). */
 	.sidebar {
+		position: sticky;
+		top: 0;
+		align-self: start;
+		box-sizing: border-box;
+		height: 100vh;
+		overflow-y: auto;
 		background: var(--surface);
 		border-right: 1px solid var(--border);
 		padding: 20px 12px;
