@@ -1,8 +1,9 @@
 <script lang="ts">
 	// docs/screens/checks.md. The screen's state and actions are in #lib/screens/ (D83).
-	import { onMount, tick } from 'svelte';
+	import { onMount } from 'svelte';
 	import CheckTable from '#lib/components/CheckTable.svelte';
 	import DepositHeader from '#lib/components/DepositHeader.svelte';
+	import { focusDate } from '#lib/components/focus-date.ts';
 	import { appSql } from '#lib/db/sql.ts';
 	import { balanceLabel } from '#lib/domain/checks.ts';
 	import { formatDate } from '#lib/domain/import-plan.ts';
@@ -25,7 +26,7 @@
 
 	function startBatch() {
 		screen.startBatch();
-		void tick().then(() => document.getElementById('deposit-date')?.focus());
+		focusDate('deposit-date');
 	}
 
 	async function remove() {

@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The checks of one deposit on Record checks, a row for each check (docs/screens/checks.md).
-	import { tick } from 'svelte';
+	import { focusDate } from '#lib/components/focus-date.ts';
 	import { SPLIT, whoQuestion } from '#lib/domain/checks.ts';
 	import { OTHER, type ChecksScreen } from '#lib/screens/checks.svelte.ts';
 
@@ -10,14 +10,13 @@
 
 	let { screen }: Props = $props();
 
-	async function focusRow(key: number) {
-		await tick();
-		document.getElementById(`check-date-${key}`)?.focus();
+	function focusRow(key: number) {
+		focusDate(`check-date-${key}`);
 	}
 
 	function addRow() {
 		const key = screen.addRow();
-		if (key !== null) void focusRow(key);
+		if (key !== null) focusRow(key);
 	}
 
 	// Enter moves to the next row, and adds one after the last row.
@@ -26,7 +25,7 @@
 		if (event.target instanceof HTMLButtonElement) return;
 		event.preventDefault();
 		const next = screen.draft.rows[index + 1];
-		if (next) void focusRow(next.key);
+		if (next) focusRow(next.key);
 		else addRow();
 	}
 </script>
