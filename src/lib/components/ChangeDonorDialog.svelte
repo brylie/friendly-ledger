@@ -2,7 +2,7 @@
 	// "Change the donor" on Categorize payments (docs/screens/categorize.md).
 	import { formatAmount, formatDate } from '#lib/domain/import-plan.ts';
 	import type { CategorizeScreen } from '#lib/screens/categorize.svelte.ts';
-	import type { PaymentView } from '#lib/db/categorize.ts';
+	import type { PaymentView } from '#lib/db/categorize-read.ts';
 
 	interface Props {
 		screen: CategorizeScreen;

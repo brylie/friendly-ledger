@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { countTodo } from '#lib/db/categorize.ts';
+import { countTodo } from '#lib/db/categorize-read.ts';
 import { prepareImport, saveImport } from '#lib/db/import.ts';
 import { createTestSql, type TestSql } from '#lib/db/test-sql.ts';
 import { todo } from '#lib/todo.svelte.ts';

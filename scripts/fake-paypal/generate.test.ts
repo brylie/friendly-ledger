@@ -4,7 +4,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { readPayPalCsv, type DescriptionRole, type RowOutcome } from '#lib/domain/paypal-csv.ts';
-import { DESCRIPTIONS, UNKNOWN_DESCRIPTION, generateStatement, makePayers } from './generate.ts';
+import { DESCRIPTIONS, UNKNOWN_DESCRIPTION, generateStatement } from './generate.ts';
+import { makePayers } from './payers.ts';
 
 // The seeded Description roles, read from the migration so the test follows the seed.
 const SEED = readFileSync(

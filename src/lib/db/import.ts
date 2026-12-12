@@ -11,7 +11,7 @@ import {
 	type PlannedPayment
 } from '#lib/domain/import-plan.ts';
 import { fallbackKey, readPayPalCsv, type RowOutcome } from '#lib/domain/paypal-csv.ts';
-import { SENT_PAYMENT_IDS } from './categorize.ts';
+import { SENT_PAYMENT_IDS } from './categorize-read.ts';
 import { loadDescriptionRoles, loadRules } from './rules.ts';
 import { placeholders, type Param, type Sql, type Statement } from './sql.ts';
 

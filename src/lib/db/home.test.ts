@@ -3,12 +3,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-	answerPossibleMatch,
-	confirmPayments,
-	listPayments,
-	monthOfPayment
-} from './categorize.ts';
+import { listPayments, monthOfPayment } from './categorize-read.ts';
+import { answerPossibleMatch, confirmPayments } from './categorize.ts';
 import { loadHome } from './home.ts';
 import { prepareImport, saveImport } from './import.ts';
 import { createTestSql, type TestSql } from './test-sql.ts';

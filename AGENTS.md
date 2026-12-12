@@ -24,7 +24,7 @@ Key rules:
 - SvelteKit 3 has no `svelte.config.js`: its options are in `vite.config.ts`. The import alias is `#lib` with the file extension (`#lib/db/settings.ts`), not `$lib`.
 - Money is stored as integer cents. No `parseFloat` or `.toFixed()`: use `toCents()` and `formatCents()` from `src/lib/domain/money.ts`.
 - Only `src/lib/db/` imports the SQL plugin. `src/lib/domain/` stays pure: no Svelte, no Tauri, no database.
-- A screen with more than trivial state keeps it in `src/lib/screens/<screen>.svelte.ts`, tested against `test-sql.ts`; the page is the view (D83). Files over 400 lines get a lint warning.
+- A screen with more than trivial state keeps it in `src/lib/screens/<screen>.svelte.ts`, tested against `test-sql.ts`; the page is the view (D83). A file over 500 lines fails lint: split it.
 - No network calls (`fetch`, `WebSocket` and so on) and no `console` in app code. See `docs/privacy.md`.
 - `npm run lint` enforces the three rules above (`eslint.config.js`). Run lint, check and tests before finishing a change. Fix the code, do not switch a rule off. `mise exec -- hk check --all` runs all of them, with the spelling, prose and secret checks (`hk.pkl`).
 - Tax year is assigned in the payment's own time zone (America/Los_Angeles for PayPal).

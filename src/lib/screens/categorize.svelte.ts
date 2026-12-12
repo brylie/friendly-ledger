@@ -6,20 +6,22 @@ import {
 	changeDonor,
 	confirmPayments,
 	listDonors,
+	markNotIncome,
+	restorePayment,
+	undoConfirm,
+	type ConfirmUndo,
+	type DonorChoice
+} from '#lib/db/categorize.ts';
+import {
 	listMonths,
 	listPayments,
 	loadChoices,
-	markNotIncome,
 	monthOfPayment,
-	restorePayment,
-	undoConfirm,
 	type Choices,
-	type ConfirmUndo,
-	type DonorChoice,
 	type MonthSummary,
 	type PaymentLine,
 	type PaymentView
-} from '#lib/db/categorize.ts';
+} from '#lib/db/categorize-read.ts';
 import { loadHome } from '#lib/db/home.ts';
 import type { Sql } from '#lib/db/sql.ts';
 import { refreshTodo, todo } from '#lib/todo.svelte.ts';
