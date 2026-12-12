@@ -4,6 +4,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTestSql, type TestSql } from '#lib/db/test-sql.ts';
+import type { Param } from '#lib/db/sql.ts';
 import type { FolderStatus } from '#lib/domain/backups.ts';
 import { SettingsScreen, type BackupCommands } from './settings.svelte.ts';
 
@@ -135,6 +136,24 @@ describe('SettingsScreen', () => {
 		expect(screen.status).toEqual({ section: 'accounts', ok: true, text: 'Saved.' });
 	});
 
+	it('keeps a saved value when the open payments could not be updated', async () => {
+		const select = sql.select.bind(sql);
+		// Fails only the step that suggests again for the open payments.
+		sql.select = <T>(query: string, params?: Param[]) =>
+			query.includes("allocations.source IN ('user', 'imported')")
+				? Promise.reject(new Error('disk busy'))
+				: select<T>(query, params);
+		const field = { value: '420.31' };
+		await screen.saveAccountChoice('contribution_account', field);
+		expect(field.value).toBe('420.31');
+		expect(screen.view?.values.contribution_account).toBe('420.31');
+		expect(screen.status).toEqual({
+			section: 'accounts',
+			ok: false,
+			text: 'The change was saved, but the payments you have not confirmed could not be updated. Close the app, open it again and save this value once more.'
+		});
+	});
+
 	it('marks the screen as failed when the database cannot be read', async () => {
 		sql.select = () => Promise.reject(new Error('disk busy'));
 		const broken = new SettingsScreen(sql, commands);
@@ -166,6 +185,25 @@ describe('SettingsScreen backups', () => {
 		expect(screen.backups).toEqual([folder]);
 		await screen.removeFolder(1);
 		expect(screen.backups).toEqual([]);
+		expect(screen.backupError).toBe('');
+	});
+
+	it('changes nothing when a dialog is cancelled', async () => {
+		let reads = 0;
+		screen = new SettingsScreen(sql, {
+			...commands,
+			backupStatus: () => {
+				reads += 1;
+				return Promise.resolve(folders);
+			},
+			chooseBackupFolder: () => Promise.resolve(false),
+			chooseBackup: () => Promise.resolve(null)
+		});
+		await screen.chooseFolder(1);
+		expect(reads).toBe(0);
+		expect(screen.backups).toBeNull();
+		await screen.pickBackup();
+		expect(screen.restoreFrom).toBeNull();
 		expect(screen.backupError).toBe('');
 	});
 
