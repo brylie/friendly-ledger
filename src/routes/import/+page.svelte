@@ -673,6 +673,7 @@
 	.undo {
 		text-align: end;
 		padding-left: 24px;
+		white-space: nowrap;
 	}
 
 	section[aria-labelledby='history-heading'] {
