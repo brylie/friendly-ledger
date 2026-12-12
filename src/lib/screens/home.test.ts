@@ -137,6 +137,65 @@ describe('HomeScreen', () => {
 		expect(screen.attention.map((row) => row.title)).toEqual(['2 possible duplicate donors']);
 	});
 
+	it('opens Categorize payments when a possible duplicate donor has no payment', async () => {
+		sql.run('INSERT INTO donors (id, display_name) VALUES (1, ?), (2, ?)', [
+			'Alex Sample',
+			'Alex Sample'
+		]);
+		sql.run('UPDATE donors SET possible_match_donor_id = 1 WHERE id = 2');
+		await screen.load(fineFolders);
+		expect(screen.attention.map((row) => row.route)).toEqual(['/categorize']);
+	});
+
+	it('lists PayPal subscriptions that are not linked to a plan', async () => {
+		sql.run('INSERT INTO months (id, year, month) VALUES (1, 2026, 11)');
+		payment(1, 1, '2026-11-14', 'confirmed');
+		payment(2, 1, '2026-11-15', 'confirmed');
+		sql.run("UPDATE payments SET reference_txn_id = 'I-FAKESUB00001' WHERE id = 1");
+		await screen.load(fineFolders);
+		expect(screen.attention).toEqual([
+			{
+				count: 1,
+				title: '1 PayPal subscription is not linked to a plan',
+				text: 'Its payment is confirmed, but two plans share the price. Choose the plan on the payment.',
+				route: '/categorize',
+				action: 'Open payments'
+			}
+		]);
+
+		sql.run("UPDATE payments SET reference_txn_id = 'I-FAKESUB00002' WHERE id = 2");
+		await screen.load(fineFolders);
+		expect(screen.attention.map((row) => row.title)).toEqual([
+			'2 PayPal subscriptions are not linked to a plan'
+		]);
+	});
+
+	it('lists deposits that do not match the bank statement', async () => {
+		sql.run(
+			`INSERT INTO check_batches (id, deposit_date, expected_total_cents, status)
+			 VALUES (1, '2026-11-20', 5000, 'saved')`
+		);
+		await screen.load(fineFolders);
+		expect(screen.attention).toEqual([
+			{
+				count: 1,
+				title: '1 deposit does not match the bank statement',
+				text: 'A missing check or a typing mistake is the usual cause.',
+				route: '/checks',
+				action: 'Open checks'
+			}
+		]);
+
+		sql.run(
+			`INSERT INTO check_batches (id, deposit_date, expected_total_cents, status)
+			 VALUES (2, '2026-11-27', 7500, 'saved')`
+		);
+		await screen.load(fineFolders);
+		expect(screen.attention.map((row) => row.title)).toEqual([
+			'2 deposits do not match the bank statement'
+		]);
+	});
+
 	it('asks for a look at the backups when no folder is chosen', async () => {
 		await screen.load(noFolders);
 		expect(screen.attention).toEqual([
